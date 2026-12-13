@@ -113,37 +113,39 @@ test('legacy image questions display useful illustrations instead of missing fil
   await expect(page.getByText('排列句子顺序', { exact: true })).toBeVisible();
 });
 
-test('recording uses the browser encoder and can be replayed without a render loop', async ({
+test('lesson reader supports direct per-line playback, single-line loop, visual guides, and contextual word meanings', async ({
   page,
-  browserName,
-  context,
 }) => {
-  test.skip(browserName !== 'chromium', 'Fake microphone device is configured for Chromium');
-  await context.grantPermissions(['microphone']);
   const errors: string[] = [];
   page.on('pageerror', error => errors.push(error.message));
   await start(page);
   await page.getByRole('button', { name: '开始第一个故事' }).click();
-  await page.getByRole('button', { name: '打开跟读练习' }).click();
-  await page.getByRole('button', { name: /下一段/ }).click();
-  await expect(
-    page.getByLabel('跟读录音').getByText('The apple was very big and shiny.', { exact: true })
-  ).toBeVisible();
-  await page.getByRole('button', { name: '开始录音', exact: true }).click();
-  await expect(page.getByText(/正在录音 0:0[1-9]/)).toBeVisible();
-  await page.getByRole('button', { name: '停止录音', exact: true }).click();
-  await expect(page.getByText('录好了，可以回放')).toBeVisible();
-  await page.getByRole('button', { name: /听我的录音/ }).click();
-  await expect(page.getByRole('button', { name: /停止回放/ })).toBeVisible();
-  await page.getByRole('button', { name: /停止回放/ }).click();
-  await page.getByRole('button', { name: /下一段/ }).click();
-  await expect(page.getByRole('button', { name: /听我的录音/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: '开始录音', exact: true })).toBeVisible();
-  await page.getByRole('button', { name: '收起跟读练习' }).click();
+  await expect(page.getByTestId('scene-illustration-l1_001_p1')).toBeVisible();
+  await expect(page.getByTestId('english-guide-l1_001_p2')).toContainText('super large');
+  await expect(page.getByRole('button', { name: /跟读/ })).toHaveCount(0);
+
+  // Direct per-line play & pause on line 2
+  await page.getByRole('button', { name: '播放第 2 句', exact: true }).click();
+  await expect(page.getByRole('button', { name: '暂停第 2 句', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: '暂停第 2 句', exact: true }).click();
+  await expect(page.getByRole('button', { name: '继续第 2 句', exact: true })).toBeVisible();
+
+  // Single-line loop toggle on line 3 starts looping that line directly
+  const loopLine3 = page.getByRole('button', { name: '循环第 3 句', exact: true });
+  await loopLine3.click();
+  await expect(loopLine3).toHaveAttribute('aria-pressed', 'true');
+  await expect(page.getByRole('button', { name: '暂停第 3 句', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /停止$/ }).click();
+
+  // Inline contextual word meaning explains in-sentence sense for children
+  await page.getByRole('button', { name: '查询单词 there', exact: true }).click();
+  const card = page.getByTestId('inline-word-meaning');
+  await expect(card).toContainText('there was');
+  await expect(card).toContainText('有（和 was 连用）');
   expect(errors).toEqual([]);
 });
 
-test('bundled narration works without Web Speech, including pause and shadowing', async ({
+test('bundled narration works without Web Speech, including per-line play, continuous pause, and word audio', async ({
   page,
   context,
   browserName,
@@ -178,6 +180,11 @@ test('bundled narration works without Web Speech, including pause and shadowing'
     await page.reload();
   }
   await page.getByRole('button', { name: '开始第一个故事' }).click();
+  await page.getByRole('button', { name: '全文循环', exact: true }).click();
+  await expect(page.getByRole('button', { name: '全文循环', exact: true })).toHaveAttribute(
+    'aria-pressed',
+    'true'
+  );
   await page.getByRole('button', { name: /播放$/ }).click();
   await expect(page.getByRole('button', { name: /暂停$/ })).toBeVisible();
   await page.getByRole('button', { name: /暂停$/ }).click();
@@ -185,15 +192,9 @@ test('bundled narration works without Web Speech, including pause and shadowing'
   await page.getByRole('button', { name: /继续$/ }).click();
   await expect(page.getByRole('button', { name: /暂停$/ })).toBeVisible();
   await page.getByRole('button', { name: /停止$/ }).click();
-  await page.getByRole('button', { name: '打开跟读练习' }).click();
-  await page.getByRole('button', { name: /听示范/ }).click();
-  await expect(page.getByRole('button', { name: /停止示范/ })).toBeVisible();
-  // A shadowing demonstration must not put the full-story controls into playing state.
-  await expect(page.getByRole('button', { name: /播放$/ })).toBeVisible();
-  await page.getByRole('button', { name: /下一段/ }).click();
-  await expect(page.getByRole('button', { name: /停止示范/ })).toHaveCount(0);
-  await expect(page.getByRole('button', { name: /听示范/ })).toBeVisible();
-  await page.getByRole('button', { name: '收起跟读练习' }).click();
+  await page.getByRole('button', { name: '播放第 2 句', exact: true }).click();
+  await expect(page.getByRole('button', { name: '暂停第 2 句', exact: true })).toBeVisible();
+  await page.getByRole('button', { name: /停止$/ }).click();
   await page.getByRole('button', { name: '查询单词 apple', exact: true }).first().click();
   await page.getByRole('button', { name: '播放 apple 的发音', exact: true }).click();
   await expect(page.getByRole('button', { name: '正在播放发音' })).toBeVisible();

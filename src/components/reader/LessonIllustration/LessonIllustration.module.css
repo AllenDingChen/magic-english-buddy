@@ -1,0 +1,57 @@
+.figure {
+  margin: 0 0 var(--space-3);
+  border-radius: var(--radius-xl);
+  overflow: hidden;
+  background: var(--surface-soft, #f2efe9);
+  border: 1px solid var(--line, #e6e2ee);
+}
+
+.artworkWrap {
+  position: relative;
+  width: 100%;
+  height: clamp(118px, 24vw, 152px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+}
+
+.svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+
+.playing .figure,
+.figurePlaying {
+  border-color: color-mix(in srgb, var(--color-primary) 42%, var(--line));
+  box-shadow: 0 6px 18px rgba(117, 96, 196, 0.12);
+}
+
+.caption {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin: 0;
+  padding: 6px 12px;
+  font-size: 12.5px;
+  font-weight: var(--font-semibold);
+  line-height: 1.35;
+  color: var(--ink-muted, #6f6a7c);
+  background: color-mix(in srgb, var(--surface-card, #ffffff) 72%, var(--surface-soft, #f2efe9));
+  border-top: 1px solid var(--line, #e6e2ee);
+  overflow-wrap: anywhere;
+}
+
+.captionBadge {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 7px;
+  font-size: 11px;
+  font-weight: var(--font-bold);
+  letter-spacing: 0.02em;
+  color: var(--color-primary);
+  background: var(--brand-soft, #eeebfa);
+  border-radius: var(--radius-full);
+}

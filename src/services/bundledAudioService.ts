@@ -38,6 +38,13 @@ type PlaybackEvent = {
 };
 type PlaybackNotify = (event: PlaybackEvent) => void;
 
+export interface BundledPlayOptions {
+  loop?: boolean;
+  startIndex?: number;
+  wordIndexOffset?: number;
+  onSegmentChange?: (segmentIndex: number) => void;
+}
+
 interface Playback {
   context: AudioContext;
   controller: AbortController;
@@ -47,6 +54,7 @@ interface Playback {
   source: AudioBufferSourceNode | null;
   buffer: AudioBuffer | null;
   paused: boolean;
+  loop: boolean;
   rate: number;
   clipPosition: number;
   positionAnchor: number;
@@ -71,7 +79,12 @@ function getAudioContext(): AudioContext {
 export class BundledSpeechPlayer {
   private active: Playback | null = null;
 
-  play(clips: AudioClip[], rate: number, notify: PlaybackNotify): Promise<void> {
+  play(
+    clips: AudioClip[],
+    rate: number,
+    notify: PlaybackNotify,
+    options: BundledPlayOptions = {}
+  ): Promise<void> {
     this.stop();
 
     let context: AudioContext;
@@ -86,6 +99,15 @@ export class BundledSpeechPlayer {
     // Attach a rejection handler immediately, before an awaited fetch can yield.
     void activation.catch(() => undefined);
 
+    const baseOffset = options.wordIndexOffset ?? 0;
+    const computeWordOffset = (clipIdx: number): number => {
+      let total = baseOffset;
+      for (let i = 0; i < clipIdx; i += 1) {
+        total += clips[i]?.words.length ?? 0;
+      }
+      return total;
+    };
+
     return new Promise((resolve, reject) => {
       const playback: Playback = {
         context,
@@ -96,6 +118,7 @@ export class BundledSpeechPlayer {
         source: null,
         buffer: null,
         paused: false,
+        loop: Boolean(options.loop),
         rate,
         clipPosition: 0,
         positionAnchor: context.currentTime,
@@ -105,10 +128,13 @@ export class BundledSpeechPlayer {
         loading: false,
       };
       this.active = playback;
-      let index = 0;
-      let wordOffset = 0;
+      const initialIndex =
+        clips.length > 0 ? Math.max(0, Math.min(clips.length - 1, options.startIndex ?? 0)) : 0;
+      let index = initialIndex;
+      let wordOffset = computeWordOffset(initialIndex);
       let lastWord = -1;
       let started = false;
+      const bufferCache = new Map<string, AudioBuffer>();
 
       const isCurrent = () => this.active === playback;
       const updateWord = () => {
@@ -190,36 +216,53 @@ export class BundledSpeechPlayer {
         if (playback.loading || !isCurrent()) return;
         playback.loading = true;
         try {
-          const clip = clips[index];
+          let clip = clips[index];
+          if (!clip) {
+            if (playback.loop && clips.length > 0) {
+              index = 0;
+              wordOffset = computeWordOffset(0);
+              lastWord = -1;
+              clip = clips[0];
+            } else {
+              finish();
+              return;
+            }
+          }
           if (!clip) {
             finish();
             return;
           }
-          const url = audioFileUrl(clip.file);
-          let response: Response | undefined;
-          // Downloaded audio is read directly, even before the service worker takes
-          // control. Streaming a clip never opts the user into an offline download.
-          if (typeof caches !== 'undefined') {
-            try {
-              response = await caches.match(url, { cacheName: AUDIO_CACHE_NAME });
-            } catch {
-              /* Storage may be disabled; online playback can still work. */
+          let buffer = bufferCache.get(clip.file);
+          if (!buffer) {
+            const url = audioFileUrl(clip.file);
+            let response: Response | undefined;
+            // Downloaded audio is read directly, even before the service worker takes
+            // control. Streaming a clip never opts the user into an offline download.
+            if (typeof caches !== 'undefined') {
+              try {
+                response = await caches.match(url, { cacheName: AUDIO_CACHE_NAME });
+              } catch {
+                /* Storage may be disabled; online playback can still work. */
+              }
             }
+            if (!isCurrent()) return;
+            response ??= await fetch(url, {
+              signal: playback.controller.signal,
+              cache: 'no-store',
+            });
+            if (!isCurrent()) return;
+            if (!response.ok) throw new Error(`Audio unavailable (${response.status})`);
+            const data = await response.arrayBuffer();
+            if (!isCurrent()) return;
+            buffer = await playback.context.decodeAudioData(data);
+            if (!isCurrent()) return;
+            bufferCache.set(clip.file, buffer);
           }
-          if (!isCurrent()) return;
-          response ??= await fetch(url, {
-            signal: playback.controller.signal,
-            cache: 'no-store',
-          });
-          if (!isCurrent()) return;
-          if (!response.ok) throw new Error(`Audio unavailable (${response.status})`);
-          const data = await response.arrayBuffer();
-          if (!isCurrent()) return;
-          const buffer = await playback.context.decodeAudioData(data);
-          if (!isCurrent()) return;
           playback.buffer = buffer;
           await activation;
           if (!isCurrent()) return;
+          playback.loading = false;
+          options.onSegmentChange?.(index);
           startCurrent();
         } finally {
           playback.loading = false;
@@ -236,6 +279,12 @@ export class BundledSpeechPlayer {
       playback.frame = requestAnimationFrame(tick);
       playback.load();
     });
+  }
+
+  setLoop(loop: boolean): void {
+    if (this.active) {
+      this.active.loop = loop;
+    }
   }
 
   private release(playback: Playback): void {

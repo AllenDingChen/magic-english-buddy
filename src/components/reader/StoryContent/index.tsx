@@ -1,11 +1,15 @@
 /**
  * StoryContent 组件
- * 故事内容显示区域，包含段落、单词高亮、翻译
+ * 每行支持一键播放与单句循环，展示绘本图例与简易英文讲解，并在行内直接展开单词语境意思
  */
 
 import { Fragment, memo, useCallback } from 'react';
-import { motion } from 'framer-motion';
+import clsx from 'clsx';
+import { getParagraphVisualGuide } from '@/data/lessonGuides/earlyLessons';
+import type { ContextualWordMeaning } from '@/services/contextualMeaningService';
 import { WordHighlight } from '../WordHighlight';
+import { LessonIllustration } from '../LessonIllustration';
+import { InlineWordMeaning } from '../InlineWordMeaning';
 import styles from './StoryContent.module.css';
 
 interface WordData {
@@ -24,21 +28,59 @@ interface ParagraphData {
   words: WordData[];
 }
 
+export interface SelectedWordState {
+  paragraphIndex: number;
+  localIndex: number;
+  meaning: ContextualWordMeaning;
+}
+
 interface StoryContentProps {
   /** 段落数据 */
   paragraphs: ParagraphData[];
   /** 当前高亮的单词索引 (全局索引) */
   currentWordIndex: number;
-  /** 当前段落索引 */
+  /** 当前焦点段落索引 */
   currentParagraphIndex: number;
-  /** 是否显示翻译 */
+  /** 当前正在播放（或暂停）的段落索引 */
+  playingParagraphIndex?: number | null;
+  /** 当前播放是否处于暂停态 */
+  isPaused?: boolean;
+  /** 开启单句循环的段落索引 */
+  loopParagraphIndex?: number | null;
+  /** 是否显示中文翻译 */
   showTranslation: boolean;
   /** 已学习的单词列表 */
   learnedWords?: Set<string>;
+  /** 当前点选展示释义的单词 */
+  selectedWord?: SelectedWordState | null;
+  /** 是否支持朗读简易英文讲解 */
+  canSpeakGuide?: boolean;
+  /** 正在朗读英文讲解的段落索引 */
+  playingGuideParagraphIndex?: number | null;
+  /** 点击某一行播放/暂停 */
+  onLinePlayToggle?: (paragraphIndex: number) => void;
+  /** 点击某一行单句循环 */
+  onLineLoopToggle?: (paragraphIndex: number) => void;
+  /** 朗读某一行简易英文讲解 */
+  onGuideSpeakToggle?: (paragraphIndex: number, easyEnglish: string) => void;
   /** 单词点击回调 */
-  onWordClick?: (word: string, globalIndex: number, paragraphIndex: number) => void;
+  onWordClick?: (
+    word: string,
+    globalIndex: number,
+    paragraphIndex: number,
+    localIndex: number
+  ) => void;
   /** 单词长按回调 */
-  onWordLongPress?: (word: string, globalIndex: number, paragraphIndex: number) => void;
+  onWordLongPress?: (
+    word: string,
+    globalIndex: number,
+    paragraphIndex: number,
+    localIndex: number
+  ) => void;
+  /** 关闭行内单词释义 */
+  onCloseWordMeaning?: () => void;
+  /** 加入生词本 */
+  onAddToWordbook?: (entry: { word: string; meaningCn: string; emoji?: string }) => Promise<void>;
 }
 
 export const StoryContent = memo<StoryContentProps>(
@@ -46,16 +88,26 @@ export const StoryContent = memo<StoryContentProps>(
     paragraphs,
     currentWordIndex,
     currentParagraphIndex,
+    playingParagraphIndex = null,
+    isPaused = false,
+    loopParagraphIndex = null,
     showTranslation,
     learnedWords = new Set(),
+    selectedWord = null,
+    canSpeakGuide = false,
+    playingGuideParagraphIndex = null,
+    onLinePlayToggle,
+    onLineLoopToggle,
+    onGuideSpeakToggle,
     onWordClick,
     onWordLongPress,
+    onCloseWordMeaning,
+    onAddToWordbook,
   }) => {
-    // 计算全局单词索引
     const getGlobalWordIndex = useCallback(
       (paragraphIndex: number, localWordIndex: number) => {
         let globalIndex = 0;
-        for (let i = 0; i < paragraphIndex; i++) {
+        for (let i = 0; i < paragraphIndex; i += 1) {
           globalIndex += paragraphs[i]?.words.length || 0;
         }
         return globalIndex + localWordIndex;
@@ -63,20 +115,18 @@ export const StoryContent = memo<StoryContentProps>(
       [paragraphs]
     );
 
-    // 处理单词点击
     const handleWordClick = useCallback(
       (word: string, localIndex: number, paragraphIndex: number) => {
         const globalIndex = getGlobalWordIndex(paragraphIndex, localIndex);
-        onWordClick?.(word, globalIndex, paragraphIndex);
+        onWordClick?.(word, globalIndex, paragraphIndex, localIndex);
       },
       [getGlobalWordIndex, onWordClick]
     );
 
-    // 处理单词长按
     const handleWordLongPress = useCallback(
       (word: string, localIndex: number, paragraphIndex: number) => {
         const globalIndex = getGlobalWordIndex(paragraphIndex, localIndex);
-        onWordLongPress?.(word, globalIndex, paragraphIndex);
+        onWordLongPress?.(word, globalIndex, paragraphIndex, localIndex);
       },
       [getGlobalWordIndex, onWordLongPress]
     );
@@ -84,56 +134,158 @@ export const StoryContent = memo<StoryContentProps>(
     return (
       <div className={styles.content}>
         {paragraphs.map((paragraph, paragraphIndex) => {
-          // 计算该段落的全局起始索引
           const paragraphStartIndex = getGlobalWordIndex(paragraphIndex, 0);
-          const isActiveParagraph = paragraphIndex === currentParagraphIndex;
+          const isThisLineActiveSession = playingParagraphIndex === paragraphIndex;
+          const isThisLineSpeaking = isThisLineActiveSession && !isPaused;
+          const isThisLineLooping = loopParagraphIndex === paragraphIndex;
+          const isHighlightedCard =
+            isThisLineActiveSession ||
+            (playingParagraphIndex === null && paragraphIndex === currentParagraphIndex);
+          const visualGuide = getParagraphVisualGuide(paragraph.paragraphId);
+          const isGuideSpeaking = playingGuideParagraphIndex === paragraphIndex;
+          const lineNumber = paragraphIndex + 1;
+
+          const playLabel = isThisLineSpeaking
+            ? `暂停第 ${lineNumber} 句`
+            : isThisLineActiveSession && isPaused
+              ? `继续第 ${lineNumber} 句`
+              : `播放第 ${lineNumber} 句`;
 
           return (
-            <motion.div
+            <article
               key={paragraph.paragraphId}
-              className={`${styles.paragraph} ${isActiveParagraph ? styles.active : ''}`}
-              initial={false}
-              animate={{ opacity: 1 }}
+              data-paragraph-index={paragraphIndex}
+              className={clsx(styles.paragraph, isHighlightedCard && styles.active)}
             >
-              {/* 英文段落 */}
-              <p className={styles.englishText}>
-                {paragraph.words.map((wordData, localIndex) => {
-                  const globalIndex = paragraphStartIndex + localIndex;
-                  const isHighlighted = globalIndex === currentWordIndex;
-                  const isLearned = learnedWords.has(
-                    wordData.word.toLowerCase().replace(/[.,!?]/g, '')
-                  );
+              {visualGuide && (
+                <LessonIllustration
+                  sceneId={visualGuide.sceneId}
+                  captionEn={visualGuide.sceneCaptionEn}
+                  isActive={isThisLineSpeaking}
+                />
+              )}
 
-                  return (
-                    <Fragment key={`${paragraph.paragraphId}-${localIndex}`}>
-                      <WordHighlight
-                        word={wordData.word}
-                        index={localIndex}
-                        isHighlighted={isHighlighted}
-                        isLearned={isLearned}
-                        onClick={word => handleWordClick(word, localIndex, paragraphIndex)}
-                        onLongPress={word => handleWordLongPress(word, localIndex, paragraphIndex)}
-                      />
-                      {localIndex < paragraph.words.length - 1 ? ' ' : ''}
-                    </Fragment>
-                  );
-                })}
-              </p>
+              <div className={styles.sentenceRow}>
+                {onLinePlayToggle && (
+                  <div className={styles.lineActions}>
+                    <button
+                      type="button"
+                      className={clsx(
+                        styles.linePlayBtn,
+                        isThisLineSpeaking && styles.linePlayBtnPlaying
+                      )}
+                      onClick={() => onLinePlayToggle(paragraphIndex)}
+                      aria-label={playLabel}
+                    >
+                      <span aria-hidden="true">{isThisLineSpeaking ? '⏸' : '▶'}</span>
+                    </button>
 
-              {/* 中文翻译 */}
-              <motion.p
-                className={styles.translation}
-                hidden={!showTranslation}
-                initial={false}
-                animate={{
-                  opacity: showTranslation ? 0.8 : 0,
-                  height: showTranslation ? 'auto' : 0,
-                }}
-                transition={{ duration: 0.2 }}
-              >
+                    {onLineLoopToggle && (
+                      <button
+                        type="button"
+                        className={clsx(
+                          styles.lineLoopBtn,
+                          isThisLineLooping && styles.lineLoopBtnActive
+                        )}
+                        onClick={() => onLineLoopToggle(paragraphIndex)}
+                        aria-pressed={isThisLineLooping}
+                        aria-label={`循环第 ${lineNumber} 句`}
+                        title={isThisLineLooping ? '关闭本句循环' : '循环播放这一句'}
+                      >
+                        <span aria-hidden="true">🔁</span>
+                        <span>循环</span>
+                      </button>
+                    )}
+                  </div>
+                )}
+
+                <div className={styles.sentenceBody}>
+                  <p className={styles.englishText}>
+                    {paragraph.words.map((wordData, localIndex) => {
+                      const globalIndex = paragraphStartIndex + localIndex;
+                      const isHighlighted = globalIndex === currentWordIndex;
+                      const isSelected =
+                        selectedWord?.paragraphIndex === paragraphIndex &&
+                        selectedWord.localIndex === localIndex;
+                      const isLearned = learnedWords.has(
+                        wordData.word.toLowerCase().replace(/[.,!?]/g, '')
+                      );
+
+                      return (
+                        <Fragment key={`${paragraph.paragraphId}-${localIndex}`}>
+                          <WordHighlight
+                            word={wordData.word}
+                            index={localIndex}
+                            isHighlighted={isHighlighted}
+                            isSelected={isSelected}
+                            isLearned={isLearned}
+                            onClick={word => handleWordClick(word, localIndex, paragraphIndex)}
+                            onLongPress={word =>
+                              handleWordLongPress(word, localIndex, paragraphIndex)
+                            }
+                          />
+                          {localIndex < paragraph.words.length - 1 ? ' ' : ''}
+                        </Fragment>
+                      );
+                    })}
+                  </p>
+                </div>
+              </div>
+
+              {visualGuide && (
+                <div className={styles.englishGuide} data-testid={`english-guide-${paragraph.paragraphId}`}>
+                  {visualGuide.visualCues.length > 0 && (
+                    <div className={styles.cueList}>
+                      {visualGuide.visualCues.map(cue => (
+                        <span key={cue.term} className={styles.cueChip}>
+                          <span aria-hidden="true">{cue.icon}</span>
+                          <span className={styles.cueTerm}>{cue.term}</span>
+                          <span className={styles.cueArrow}>=</span>
+                          <span>{cue.meaningEn}</span>
+                        </span>
+                      ))}
+                    </div>
+                  )}
+
+                  <div className={styles.guideRow}>
+                    <p className={styles.easyEnglishText}>
+                      <span className={styles.guideTag}>EASY EN</span>
+                      <span>{visualGuide.easyEnglish}</span>
+                    </p>
+
+                    {canSpeakGuide && onGuideSpeakToggle && (
+                      <button
+                        type="button"
+                        className={clsx(
+                          styles.guideSpeakBtn,
+                          isGuideSpeaking && styles.guideSpeakBtnActive
+                        )}
+                        onClick={() => onGuideSpeakToggle(paragraphIndex, visualGuide.easyEnglish)}
+                        aria-label={
+                          isGuideSpeaking
+                            ? `停止第 ${lineNumber} 句英文讲解`
+                            : `听第 ${lineNumber} 句英文讲解`
+                        }
+                      >
+                        <span aria-hidden="true">{isGuideSpeaking ? '⏹' : '🔊'}</span>
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+
+              {selectedWord?.paragraphIndex === paragraphIndex && onCloseWordMeaning && (
+                <InlineWordMeaning
+                  meaning={selectedWord.meaning}
+                  onClose={onCloseWordMeaning}
+                  onAddToWordbook={onAddToWordbook}
+                />
+              )}
+
+              <p className={styles.translation} hidden={!showTranslation}>
                 {paragraph.translation}
-              </motion.p>
-            </motion.div>
+              </p>
+            </article>
           );
         })}
       </div>

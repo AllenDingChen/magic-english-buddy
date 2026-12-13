@@ -1,129 +1,115 @@
 /**
  * ReaderControls 组件
- * 阅读器底部控制栏：播放/暂停、语速、跟读、翻译
+ * 极简课程底部栏：连续播放（支持全文循环）+ 中文译文开关
  */
 
 import { memo } from 'react';
-import { motion } from 'framer-motion';
 import clsx from 'clsx';
 import styles from './ReaderControls.module.css';
 
-type SpeedOption = 0.8 | 1.0 | 1.2;
-
 interface ReaderControlsProps {
-  /** 是否正在播放 */
-  isPlaying: boolean;
+  /** 是否正在连续播放模式中播放 */
+  isContinuousPlaying: boolean;
+  /** 是否有任意播放正在进行（单句或连续） */
+  isAnyPlaying: boolean;
   /** 是否暂停 */
   isPaused: boolean;
-  /** 当前语速 */
-  speed: SpeedOption;
-  /** 是否显示翻译 */
+  /** 是否开启全文循环 */
+  isStoryLoop: boolean;
+  /** 是否显示中文翻译 */
   showTranslation: boolean;
-  /** 是否在录音模式 */
-  isRecording: boolean;
-  /** 播放/暂停回调 */
-  onPlayPause: () => void;
-  /** 停止回调 */
+  /** 连续播放/暂停/继续 */
+  onContinuousPlayPause: () => void;
+  /** 停止播放 */
   onStop: () => void;
-  /** 语速切换回调 */
-  onSpeedChange: (speed: SpeedOption) => void;
-  /** 翻译开关回调 */
+  /** 切换全文循环 */
+  onStoryLoopToggle: () => void;
+  /** 切换中文翻译 */
   onTranslationToggle: () => void;
-  /** 跟读模式回调 */
-  onRecordToggle: () => void;
 }
 
 export const ReaderControls = memo<ReaderControlsProps>(
   ({
-    isPlaying,
+    isContinuousPlaying,
+    isAnyPlaying,
     isPaused,
-    speed,
+    isStoryLoop,
     showTranslation,
-    isRecording,
-    onPlayPause,
+    onContinuousPlayPause,
     onStop,
-    onSpeedChange,
+    onStoryLoopToggle,
     onTranslationToggle,
-    onRecordToggle,
   }) => {
-    // 语速选项
-    const speedOptions: SpeedOption[] = [0.8, 1.0, 1.2];
-
-    // 获取下一个语速
-    const getNextSpeed = (): SpeedOption => {
-      const currentIndex = speedOptions.indexOf(speed);
-      return speedOptions[(currentIndex + 1) % speedOptions.length] as SpeedOption;
-    };
+    const isActivelySpeakingContinuous = isContinuousPlaying && !isPaused;
+    const playText = isActivelySpeakingContinuous
+      ? '暂停'
+      : isContinuousPlaying && isPaused
+        ? '继续'
+        : '连续播放';
 
     return (
-      <div className={styles.controls}>
-        {/* 翻译按钮 */}
+      <div className={styles.controls} data-testid="reader-controls">
         <button
-          className={clsx(
-            styles.controlBtn,
-            styles.translationBtn,
-            showTranslation && styles.active
-          )}
-          onClick={onTranslationToggle}
-          title={showTranslation ? '隐藏翻译' : '显示翻译'}
-          aria-pressed={showTranslation}
-        >
-          <span className={styles.btnIcon}>📖</span>
-          <span className={styles.btnLabel}>翻译</span>
-        </button>
-
-        {/* 语速按钮 */}
-        <button
-          className={styles.controlBtn}
-          onClick={() => onSpeedChange(getNextSpeed())}
-          aria-label={`语速 ${speed} 倍，点击切换`}
-        >
-          <span className={styles.btnIcon}>⚡</span>
-          <span className={styles.btnLabel}>{speed}x</span>
-        </button>
-
-        {/* 播放/暂停按钮（主按钮） */}
-        <motion.button
+          type="button"
           className={clsx(
             styles.controlBtn,
             styles.playBtn,
-            isPlaying && !isPaused && styles.playing
+            isActivelySpeakingContinuous && styles.playing
           )}
-          onClick={onPlayPause}
-          whileTap={{ scale: 0.95 }}
+          onClick={onContinuousPlayPause}
         >
-          <motion.span className={styles.playIcon}>
-            {isPlaying && !isPaused ? '⏸️' : '▶️'}
-          </motion.span>
-          <span className={styles.btnLabel}>
-            {isPlaying && !isPaused ? '暂停' : isPaused ? '继续' : '播放'}
+          <span className={styles.btnIcon} aria-hidden="true">
+            {isActivelySpeakingContinuous ? '⏸' : '▶'}
           </span>
-        </motion.button>
-
-        {/* 跟读按钮 */}
-        <button
-          className={clsx(styles.controlBtn, styles.recordBtn, isRecording && styles.recording)}
-          onClick={onRecordToggle}
-          aria-pressed={isRecording}
-          aria-label={isRecording ? '收起跟读练习' : '打开跟读练习'}
-        >
-          <span className={styles.btnIcon}>🎤</span>
-          <span className={styles.btnLabel}>{isRecording ? '收起' : '跟读'}</span>
+          <span className={styles.btnLabel}>{playText}</span>
         </button>
 
-        {/* 停止按钮 */}
-        {isPlaying && (
-          <motion.button
+        <button
+          type="button"
+          className={clsx(
+            styles.controlBtn,
+            styles.secondaryBtn,
+            isStoryLoop && styles.activeToggle
+          )}
+          onClick={onStoryLoopToggle}
+          aria-pressed={isStoryLoop}
+          title={isStoryLoop ? '关闭全文循环' : '开启全文循环'}
+        >
+          <span className={styles.btnIcon} aria-hidden="true">
+            🔁
+          </span>
+          <span className={styles.btnLabel}>全文循环</span>
+        </button>
+
+        {isAnyPlaying && (
+          <button
+            type="button"
             className={clsx(styles.controlBtn, styles.stopBtn)}
             onClick={onStop}
-            initial={{ scale: 0, opacity: 0 }}
-            animate={{ scale: 1, opacity: 1 }}
-            exit={{ scale: 0, opacity: 0 }}
           >
-            <span className={styles.btnIcon}>⏹️</span>
+            <span className={styles.btnIcon} aria-hidden="true">
+              ⏹
+            </span>
             <span className={styles.btnLabel}>停止</span>
-          </motion.button>
+          </button>
         )}
+
+        <button
+          type="button"
+          className={clsx(
+            styles.controlBtn,
+            styles.secondaryBtn,
+            showTranslation && styles.activeToggle
+          )}
+          onClick={onTranslationToggle}
+          aria-pressed={showTranslation}
+          title={showTranslation ? '隐藏中文译文' : '显示中文译文'}
+        >
+          <span className={styles.btnIcon} aria-hidden="true">
+            📖
+          </span>
+          <span className={styles.btnLabel}>译文</span>
+        </button>
       </div>
     );
   }

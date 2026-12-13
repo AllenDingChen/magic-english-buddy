@@ -28,11 +28,16 @@ test('shared phone: read, look up, practice, and persist progress', async ({ pag
         .evaluateAll(paragraphs => paragraphs.every(p => p.scrollWidth <= p.clientWidth))
     )
     .toBe(true);
-  await page.getByRole('button', { name: '查询单词 apple', exact: true }).first().click();
-  await expect(page.getByRole('dialog')).toContainText('苹果');
+  await expect(page.getByTestId('scene-illustration-l1_001_p1')).toBeVisible();
+  await expect(page.getByTestId('english-guide-l1_001_p1')).toContainText('Story time!');
+  await page.getByRole('button', { name: '查询单词 apple.', exact: true }).first().click();
+  const wordCard = page.getByTestId('inline-word-meaning');
+  await expect(wordCard).toContainText('苹果');
+  await expect(wordCard).toContainText('round, sweet fruit');
   await page.getByRole('button', { name: /加入生词本/ }).click();
   await expect(page.getByRole('button', { name: /已加入生词本/ })).toBeDisabled();
   await page.getByRole('button', { name: '关闭', exact: true }).click();
+  await expect(wordCard).toHaveCount(0);
   await page.screenshot({ path: 'docs/ux-evidence/phone-reader.png' });
   await page.getByRole('button', { name: /读完了，去练一练/ }).click();
   await expect(page).toHaveURL(/quiz\/l1_001/);
@@ -164,8 +169,8 @@ test('downloaded lessons, dictionary and practice work after going offline', asy
   await page.reload();
   await page.getByRole('button', { name: '开始第一个故事' }).click();
   await expect(page.getByRole('heading', { name: 'The Magic Apple' })).toBeVisible();
-  await page.getByRole('button', { name: '查询单词 apple', exact: true }).first().click();
-  await expect(page.getByRole('dialog')).toContainText('苹果');
+  await page.getByRole('button', { name: '查询单词 apple.', exact: true }).first().click();
+  await expect(page.getByTestId('inline-word-meaning')).toContainText('苹果');
   await page.getByRole('button', { name: '关闭', exact: true }).click();
   await page.getByRole('button', { name: /读完了，去练一练/ }).click();
   await expect(page.getByText('What color is the apple?', { exact: true })).toBeVisible();

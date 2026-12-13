@@ -4,17 +4,18 @@
  * 支持单词级别高亮同步、语速控制、暂停/恢复
  */
 
-import { BundledSpeechPlayer, getBundledSpeech } from './bundledAudioService';
+import { BundledSpeechPlayer, getBundledSpeech, type AudioClip } from './bundledAudioService';
 
-export type TTSOwner = 'reader' | 'shadowing' | 'dictionary' | 'quiz' | 'default';
+export type TTSOwner = 'reader' | 'shadowing' | 'dictionary' | 'quiz' | 'guide' | 'default';
 
 type TTSEventCallback = (event: TTSEvent) => void;
 
 export interface TTSEvent {
-  type: 'start' | 'end' | 'word' | 'pause' | 'resume' | 'error';
+  type: 'start' | 'end' | 'word' | 'segment' | 'pause' | 'resume' | 'error';
   /** Identifies the screen that initiated this utterance. */
   owner: TTSOwner;
   wordIndex?: number;
+  segmentIndex?: number;
   word?: string;
   charIndex?: number;
   error?: string;
@@ -30,6 +31,12 @@ interface TTSOptions {
 
 export interface SpeakOptions {
   owner?: TTSOwner;
+  loop?: boolean;
+  wordIndexOffset?: number;
+}
+
+export interface SpeakSegmentsOptions extends SpeakOptions {
+  startIndex?: number;
 }
 
 interface ActivePlayback {
@@ -67,6 +74,8 @@ export class TTSService {
   private bundledPlayer = new BundledSpeechPlayer();
   private bundledOwner: TTSOwner | null = null;
   private bundledSession = 0;
+  private loopEnabled = false;
+  private nativeSequenceToken = 0;
   private options: TTSOptions = {
     rate: 1,
     pitch: 1,
@@ -170,6 +179,14 @@ export class TTSService {
   }
 
   /**
+   * 动态切换循环开关（不中断当前播放）
+   */
+  setLoop(loop: boolean): void {
+    this.loopEnabled = loop;
+    this.bundledPlayer.setLoop(loop);
+  }
+
+  /**
    * 设置语速
    */
   setRate(rate: number): void {
@@ -183,8 +200,9 @@ export class TTSService {
     if (this.isPlaying && this.utterance) {
       const currentText = this.utterance.text;
       const owner = this.activePlayback?.owner ?? 'default';
+      const loop = this.loopEnabled;
       this.stop();
-      void this.speak(currentText, { owner }).catch(() => undefined);
+      void this.speak(currentText, { owner, loop }).catch(() => undefined);
     }
   }
 
@@ -213,6 +231,8 @@ export class TTSService {
    * completion callback that callers can await reliably.
    */
   private cancelActivePlayback(): void {
+    this.nativeSequenceToken += 1;
+    this.loopEnabled = false;
     this.bundledOwner = null;
     this.bundledSession = 0;
     this.bundledPlayer.stop();
@@ -227,53 +247,204 @@ export class TTSService {
   }
 
   /**
+   * 按段落数组播放（支持单句、单句循环、从任意句开始连续播放、全文循环）
+   */
+  speakSegments(segments: string[], options: SpeakSegmentsOptions = {}): Promise<void> {
+    if (!segments.length) return Promise.resolve();
+    const resolved = segments.map(segment => getBundledSpeech(segment));
+    const clips = resolved.every((item): item is AudioClip[] => Boolean(item && item.length === 1))
+      ? resolved.map(item => item[0]!)
+      : null;
+
+    if (!clips) {
+      return this.speakNativeSegments(segments, options);
+    }
+
+    this.cancelActivePlayback();
+    const owner = options.owner ?? 'default';
+    const sessionId = ++this.nextSessionId;
+    this.loopEnabled = Boolean(options.loop);
+    this.bundledOwner = owner;
+    this.bundledSession = sessionId;
+
+    return this.bundledPlayer
+      .play(
+        clips,
+        this.getRate(),
+        event => {
+          if (this.bundledSession !== sessionId) return;
+          if (event.type === 'start') {
+            this.isPlaying = true;
+            this.isPaused = false;
+          }
+          if (event.type === 'end') {
+            this.isPlaying = false;
+            this.isPaused = false;
+          }
+          if (event.type === 'pause') this.isPaused = true;
+          if (event.type === 'resume') this.isPaused = false;
+          if (event.wordIndex !== undefined) this.currentWordIndex = event.wordIndex;
+          this.emit({ ...event, owner });
+        },
+        {
+          loop: this.loopEnabled,
+          startIndex: options.startIndex,
+          wordIndexOffset: options.wordIndexOffset,
+          onSegmentChange: segmentIndex => {
+            if (this.bundledSession === sessionId) {
+              this.emit({ type: 'segment', owner, segmentIndex });
+            }
+          },
+        }
+      )
+      .catch(error => {
+        if (isTTSAbortError(error) || this.bundledSession !== sessionId) throw error;
+        this.bundledOwner = null;
+        this.isPlaying = false;
+        this.isPaused = false;
+        return this.speakNativeSegments(segments, options);
+      })
+      .finally(() => {
+        if (this.bundledSession === sessionId) {
+          this.bundledOwner = null;
+          this.bundledSession = 0;
+        }
+      });
+  }
+
+  private async speakNativeSegments(
+    segments: string[],
+    options: SpeakSegmentsOptions = {}
+  ): Promise<void> {
+    const owner = options.owner ?? 'default';
+    const baseOffset = options.wordIndexOffset ?? 0;
+    this.cancelActivePlayback();
+    this.loopEnabled = Boolean(options.loop);
+    const sequenceToken = this.nativeSequenceToken;
+
+    const segmentWordCounts = segments.map(segment => this.parseWordBoundaries(segment).length);
+    const offsetFor = (idx: number) => {
+      let sum = baseOffset;
+      for (let i = 0; i < idx; i += 1) sum += segmentWordCounts[i] ?? 0;
+      return sum;
+    };
+
+    let idx = Math.max(0, Math.min(segments.length - 1, options.startIndex ?? 0));
+    let emittedStart = false;
+
+    while (this.nativeSequenceToken === sequenceToken) {
+      this.emit({ type: 'segment', owner, segmentIndex: idx });
+      const segOffset = offsetFor(idx);
+      await this.speakNativeSingle(segments[idx]!, {
+        owner,
+        wordIndexOffset: segOffset,
+        suppressStart: emittedStart,
+        suppressEnd: true,
+      });
+      emittedStart = true;
+      if (this.nativeSequenceToken !== sequenceToken) throw cancelledError();
+      idx += 1;
+      if (idx >= segments.length) {
+        if (this.loopEnabled) {
+          idx = 0;
+        } else {
+          this.isPlaying = false;
+          this.isPaused = false;
+          this.emit({ type: 'end', owner });
+          return;
+        }
+      }
+    }
+  }
+
+  /**
    * 播放文本
    */
   speak(text: string, options: SpeakOptions = {}): Promise<void> {
     const clips = getBundledSpeech(text);
-    if (!clips) return this.speakNative(text, options);
+    if (!clips) {
+      if (options.loop || options.wordIndexOffset) {
+        return this.speakNativeSegments([text], options);
+      }
+      return this.speakNative(text, options);
+    }
     this.cancelActivePlayback();
     const owner = options.owner ?? 'default';
     const sessionId = ++this.nextSessionId;
+    this.loopEnabled = Boolean(options.loop);
     this.bundledOwner = owner;
     this.bundledSession = sessionId;
-    return this.bundledPlayer.play(clips, this.getRate(), event => {
-      if (this.bundledSession !== sessionId) return;
-      if (event.type === 'start') { this.isPlaying = true; this.isPaused = false; }
-      if (event.type === 'end') { this.isPlaying = false; this.isPaused = false; }
-      if (event.type === 'pause') this.isPaused = true;
-      if (event.type === 'resume') this.isPaused = false;
-      if (event.wordIndex !== undefined) this.currentWordIndex = event.wordIndex;
-      this.emit({ ...event, owner });
-    }).catch(error => {
-      if (isTTSAbortError(error) || this.bundledSession !== sessionId) throw error;
-      // A missing/corrupt cached asset can still be read by the system voice.
-      this.bundledOwner = null;
-      this.isPlaying = false;
-      this.isPaused = false;
-      return this.speakNative(text, options);
-    }).finally(() => {
-      if (this.bundledSession === sessionId) {
+    return this.bundledPlayer
+      .play(
+        clips,
+        this.getRate(),
+        event => {
+          if (this.bundledSession !== sessionId) return;
+          if (event.type === 'start') {
+            this.isPlaying = true;
+            this.isPaused = false;
+          }
+          if (event.type === 'end') {
+            this.isPlaying = false;
+            this.isPaused = false;
+          }
+          if (event.type === 'pause') this.isPaused = true;
+          if (event.type === 'resume') this.isPaused = false;
+          if (event.wordIndex !== undefined) this.currentWordIndex = event.wordIndex;
+          this.emit({ ...event, owner });
+        },
+        {
+          loop: this.loopEnabled,
+          wordIndexOffset: options.wordIndexOffset,
+        }
+      )
+      .catch(error => {
+        if (isTTSAbortError(error) || this.bundledSession !== sessionId) throw error;
+        // A missing/corrupt cached asset can still be read by the system voice.
         this.bundledOwner = null;
-        this.bundledSession = 0;
-      }
-    });
+        this.isPlaying = false;
+        this.isPaused = false;
+        return this.speakNative(text, options);
+      })
+      .finally(() => {
+        if (this.bundledSession === sessionId) {
+          this.bundledOwner = null;
+          this.bundledSession = 0;
+        }
+      });
   }
 
   private speakNative(text: string, { owner = 'default' }: SpeakOptions = {}): Promise<void> {
+    if (!this.synthesis) {
+      return Promise.reject(new Error('TTS not supported'));
+    }
+    this.cancelActivePlayback();
+    return this.speakNativeSingle(text, { owner });
+  }
+
+  private speakNativeSingle(
+    text: string,
+    {
+      owner = 'default',
+      wordIndexOffset = 0,
+      suppressStart = false,
+      suppressEnd = false,
+    }: {
+      owner?: TTSOwner;
+      wordIndexOffset?: number;
+      suppressStart?: boolean;
+      suppressEnd?: boolean;
+    } = {}
+  ): Promise<void> {
     return new Promise((resolve, reject) => {
-      // 检查 TTS 是否可用
       if (!this.synthesis) {
         reject(new Error('TTS not supported'));
         return;
       }
 
-      // SpeechSynthesis has one global queue, so a newer request supersedes the old one.
-      this.cancelActivePlayback();
-
       // 解析单词边界
       this.wordBoundaries = this.parseWordBoundaries(text);
-      this.currentWordIndex = 0;
+      this.currentWordIndex = wordIndexOffset;
 
       // 创建新的 utterance
       const utterance = new SpeechSynthesisUtterance(text);
@@ -299,15 +470,19 @@ export class TTSService {
         if (!this.isActive(sessionId)) return;
         this.isPlaying = true;
         this.isPaused = false;
-        this.emit({ type: 'start', owner });
+        if (!suppressStart) {
+          this.emit({ type: 'start', owner });
+        }
       };
 
       utterance.onend = () => {
         if (!this.isActive(sessionId)) return;
         this.activePlayback = null;
-        this.isPlaying = false;
-        this.isPaused = false;
-        this.emit({ type: 'end', owner });
+        if (!suppressEnd) {
+          this.isPlaying = false;
+          this.isPaused = false;
+          this.emit({ type: 'end', owner });
+        }
         resolve();
       };
 
@@ -325,14 +500,15 @@ export class TTSService {
       utterance.onboundary = event => {
         if (!this.isActive(sessionId)) return;
         if (event.name === 'word') {
-          const wordIndex = this.findWordIndexByCharIndex(event.charIndex);
-          this.currentWordIndex = wordIndex;
-          const boundary = this.wordBoundaries[wordIndex];
+          const localIndex = this.findWordIndexByCharIndex(event.charIndex);
+          const globalIndex = wordIndexOffset + localIndex;
+          this.currentWordIndex = globalIndex;
+          const boundary = this.wordBoundaries[localIndex];
 
           this.emit({
             type: 'word',
             owner,
-            wordIndex,
+            wordIndex: globalIndex,
             word: boundary?.word,
             charIndex: event.charIndex,
           });

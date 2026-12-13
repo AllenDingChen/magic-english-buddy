@@ -15,6 +15,8 @@ interface WordHighlightProps {
   index: number;
   /** 是否高亮（TTS 播放时） */
   isHighlighted?: boolean;
+  /** 是否当前选中查词 */
+  isSelected?: boolean;
   /** 是否已学习 */
   isLearned?: boolean;
   /** 点击单词回调 */
@@ -26,7 +28,15 @@ interface WordHighlightProps {
 const LONG_PRESS_MS = 500;
 
 export const WordHighlight = memo<WordHighlightProps>(
-  ({ word, index, isHighlighted = false, isLearned = false, onClick, onLongPress }) => {
+  ({
+    word,
+    index,
+    isHighlighted = false,
+    isSelected = false,
+    isLearned = false,
+    onClick,
+    onLongPress,
+  }) => {
     const longPressTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
     const didLongPress = useRef(false);
 
@@ -82,10 +92,9 @@ export const WordHighlight = memo<WordHighlightProps>(
 
     // 动画变体
     const variants = {
-      normal: { scale: 1, backgroundColor: 'transparent' },
+      normal: { scale: 1 },
       highlighted: {
         scale: 1.05,
-        backgroundColor: 'var(--color-highlight)',
         transition: { duration: 0.15 },
       },
     };
@@ -95,12 +104,14 @@ export const WordHighlight = memo<WordHighlightProps>(
         className={clsx(
           styles.word,
           isHighlighted && styles.highlighted,
+          isSelected && styles.selected,
           isLearned && styles.learned
         )}
         variants={variants}
         animate={isHighlighted ? 'highlighted' : 'normal'}
         role="button"
         tabIndex={0}
+        aria-pressed={isSelected || undefined}
         aria-label={`查询单词 ${word}`}
         onClick={handleClick}
         onContextMenu={handleContextMenu}

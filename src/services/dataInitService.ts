@@ -11,7 +11,7 @@ import { migrateLegacyMapProgressInTransaction } from '@/services/mapProgressSer
 const INIT_KEY = 'magic_english_data_initialized';
 // Re-run the append-only initializers when bundled course data grows, so old
 // installs receive newly added stories, dictionary entries, and map nodes.
-const INIT_VERSION = '3.4.0';
+const INIT_VERSION = '3.5.0';
 
 /**
  * 检查是否需要初始化

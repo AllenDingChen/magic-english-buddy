@@ -1,0 +1,200 @@
+.card {
+  margin-top: var(--space-3);
+  padding: 12px 14px;
+  background: color-mix(in srgb, var(--brand-soft, #eeebfa) 52%, var(--surface-card, #ffffff));
+  border: 1.5px solid color-mix(in srgb, var(--color-primary) 34%, var(--line, #e6e2ee));
+  border-radius: var(--radius-xl);
+  box-shadow: 0 6px 18px rgba(117, 96, 196, 0.08);
+}
+
+.topRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.wordHeader {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.emojiBadge {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 22px;
+  background: var(--surface-card, #ffffff);
+  border-radius: 12px;
+  border: 1px solid var(--line, #e6e2ee);
+}
+
+.wordTitles {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 6px;
+  min-width: 0;
+}
+
+.wordText {
+  font-family: var(--font-display);
+  font-size: 1.15rem;
+  font-weight: var(--font-extrabold);
+  color: var(--ink, var(--text-primary));
+}
+
+.phonetic {
+  font-size: 0.85rem;
+  color: var(--ink-muted, var(--text-secondary));
+}
+
+.phraseChip {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 8px;
+  font-size: 12px;
+  font-weight: var(--font-bold);
+  color: var(--color-primary);
+  background: var(--surface-card, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
+  border-radius: var(--radius-full);
+}
+
+.actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  margin-left: auto;
+}
+
+.speakBtn,
+.saveBtn,
+.closeBtn {
+  min-height: 38px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  border-radius: 10px;
+  cursor: pointer;
+  font-size: 13px;
+  font-weight: var(--font-semibold);
+  touch-action: manipulation;
+}
+
+.speakBtn {
+  min-width: 38px;
+  padding: 0 10px;
+  color: #ffffff;
+  background: var(--color-primary);
+  border: 0;
+}
+
+.speakBtn:hover {
+  background: var(--color-primary-dark);
+}
+
+.saveBtn {
+  padding: 0 10px;
+  color: var(--color-primary);
+  background: var(--surface-card, #ffffff);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 35%, var(--line));
+}
+
+.saveBtn:disabled {
+  opacity: 0.72;
+  cursor: default;
+}
+
+.closeBtn {
+  min-width: 38px;
+  padding: 0 8px;
+  color: var(--ink-muted, var(--text-secondary));
+  background: transparent;
+  border: 1px solid transparent;
+  font-size: 16px;
+}
+
+.closeBtn:hover {
+  background: var(--surface-card, #ffffff);
+  color: var(--ink, var(--text-primary));
+}
+
+:is(.speakBtn, .saveBtn, .closeBtn):focus-visible {
+  outline: 3px solid var(--color-primary);
+  outline-offset: 2px;
+}
+
+.body {
+  margin-top: 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.englishExplain {
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 0.94rem;
+  line-height: 1.45;
+  color: var(--ink, var(--text-primary));
+  background: var(--surface-card, #ffffff);
+  border-radius: 10px;
+  overflow-wrap: anywhere;
+}
+
+.badgeEn {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  font-size: 11px;
+  font-weight: var(--font-extrabold);
+  color: #0e7490;
+  background: #e0f7fa;
+  border-radius: 6px;
+  vertical-align: baseline;
+}
+
+.contextMeaningRow {
+  margin: 0;
+  font-size: 0.95rem;
+  line-height: 1.5;
+  color: var(--ink, var(--text-primary));
+  overflow-wrap: anywhere;
+}
+
+.badgeCn {
+  display: inline-block;
+  margin-right: 6px;
+  padding: 1px 6px;
+  font-size: 11.5px;
+  font-weight: var(--font-bold);
+  color: var(--color-primary);
+  background: var(--surface-card, #ffffff);
+  border-radius: 6px;
+}
+
+.contextMeaningStrong {
+  font-weight: var(--font-bold);
+}
+
+.kidTip {
+  margin: 0;
+  font-size: 0.85rem;
+  line-height: 1.45;
+  color: var(--ink-muted, var(--text-secondary));
+  overflow-wrap: anywhere;
+}
+
+.inlineError {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--color-error);
+}

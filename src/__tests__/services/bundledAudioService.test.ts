@@ -351,4 +351,42 @@ describe('BundledSpeechPlayer Web Audio lifecycle', () => {
     frame();
     expect(events).toHaveBeenLastCalledWith({ type: 'word', wordIndex: 2, word: '"Hello!"' });
   });
+
+  it('loops a clip using cached decoded buffers and preserves wordIndexOffset until loop is disabled', async () => {
+    globalThis.fetch = vi.fn().mockResolvedValue({
+      ok: true,
+      arrayBuffer: async () => new ArrayBuffer(4),
+    });
+    const lineClip: AudioClip = {
+      file: 'line2.mp3',
+      duration: 1,
+      words: [{ word: 'Shiny', index: 0, start: 0.1, end: 0.8 }],
+    };
+    const events = vi.fn();
+    const segments: number[] = [];
+    const player = new BundledSpeechPlayer();
+    const playback = player.play([lineClip], 1, events, {
+      loop: true,
+      wordIndexOffset: 9,
+      onSegmentChange: idx => segments.push(idx),
+    });
+    const context = FakeAudioContext.instances[0]!;
+    await vi.waitFor(() => expect(context.sources).toHaveLength(1));
+
+    context.currentTime = 0.2;
+    frame();
+    expect(events).toHaveBeenLastCalledWith({ type: 'word', wordIndex: 9, word: 'Shiny' });
+
+    // First iteration finishes -> loops immediately from cached buffer without re-fetching
+    context.sources[0]!.onended?.();
+    await vi.waitFor(() => expect(context.sources).toHaveLength(2));
+    expect(globalThis.fetch).toHaveBeenCalledTimes(1);
+    expect(segments).toEqual([0, 0]);
+
+    // Turn off loop dynamically -> finishes cleanly after current iteration
+    player.setLoop(false);
+    context.sources[1]!.onended?.();
+    await expect(playback).resolves.toBeUndefined();
+    expect(events).toHaveBeenLastCalledWith({ type: 'end' });
+  });
 });

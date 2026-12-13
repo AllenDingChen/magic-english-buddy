@@ -98,7 +98,11 @@ const IRREGULAR_BASE_FORMS: Record<string, string> = {
   teeth: 'tooth',
   feet: 'foot',
   people: 'person',
+  used: 'use',
+  cared: 'care',
 };
+
+const NON_INFLECTED_WORDS = new Set(['her', 'his', 'its', 'bed', 'red', 'best', 'shower']);
 
 /** Strip surrounding punctuation while retaining meaningful internal hyphens and apostrophes. */
 export function normalizeDictionaryWord(value: string): string {
@@ -111,6 +115,8 @@ export function normalizeDictionaryWord(value: string): string {
 }
 
 function addRegularForms(word: string, forms: Set<string>): void {
+  if (NON_INFLECTED_WORDS.has(word)) return;
+
   const add = (form: string) => {
     if (form.length > 1 && form !== word) forms.add(form);
   };
