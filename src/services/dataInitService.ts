@@ -11,7 +11,12 @@ import { migrateLegacyMapProgressInTransaction } from '@/services/mapProgressSer
 const INIT_KEY = 'magic_english_data_initialized';
 // Re-run the append-only initializers when bundled course data grows, so old
 // installs receive newly added stories, dictionary entries, and map nodes.
-const INIT_VERSION = '3.5.0';
+const INIT_VERSION = '3.6.0';
+
+const LEGACY_UPGRADED_STORY_TITLES: Record<string, string> = {
+  l1_b01: 'Color Quiz',
+  l1_b02: 'Animal Friends',
+};
 
 /**
  * 检查是否需要初始化
@@ -46,9 +51,14 @@ const markInitialized = (): void => {
  */
 export const initStories = async (): Promise<number> =>
   db.transaction('rw', db.stories, async () => {
-    const ids = new Set(await db.stories.toCollection().primaryKeys());
-    const missing = allStories.filter(story => !ids.has(story.id));
-    if (missing.length) await db.stories.bulkPut(missing);
+    const existing = await db.stories.toArray();
+    const existingById = new Map(existing.map(story => [story.id, story]));
+    const toWrite = allStories.filter(story => {
+      const saved = existingById.get(story.id);
+      if (!saved) return true;
+      return LEGACY_UPGRADED_STORY_TITLES[story.id] === saved.title;
+    });
+    if (toWrite.length) await db.stories.bulkPut(toWrite);
     return db.stories.count();
   });
 

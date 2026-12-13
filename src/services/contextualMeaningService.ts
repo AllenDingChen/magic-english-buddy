@@ -6,7 +6,7 @@
 
 import { allDictionary } from '@/data';
 import { getDictionaryLookupForms, normalizeDictionaryWord } from '@/data/dictionary/wordForms';
-import { getParagraphVisualGuide } from '@/data/lessonGuides/earlyLessons';
+import { getParagraphVisualGuide } from '@/data/lessonGuides';
 import type { DictionaryEntry } from '@/db';
 import { dictionaryService } from './dictionaryService';
 
@@ -243,6 +243,86 @@ const PHRASE_RULES: PhraseRule[] = [
     contextCn: '做个好梦！',
     kidTipCn: '睡前祝福语，祝你晚上梦到甜甜的开心事！',
   },
+  {
+    tokens: ['looking', 'for'],
+    phraseEn: 'looking for',
+    emoji: '🔍',
+    contextEn: 'Trying to find something with your eyes!',
+    contextCn: '寻找',
+    kidTipCn: 'look for 连在一起表示“到处找……”。',
+  },
+  {
+    tokens: ['watched', 'over'],
+    phraseEn: 'watched over',
+    emoji: '🌙',
+    contextEn: 'Kept safe and protected kindly from above!',
+    contextCn: '守护、照看',
+    kidTipCn: 'watch over 连在一起表示温柔地“守护着”。',
+  },
+  {
+    tokens: ['made', 'fun', 'of'],
+    phraseEn: 'made fun of',
+    emoji: '🙊',
+    contextEn: 'Laughed at someone in a teasing, unkind way.',
+    contextCn: '嘲笑、取笑',
+    kidTipCn: 'make fun of 连在一起不是“制造快乐”，而是“笑话别人”哦。',
+  },
+  {
+    tokens: ['take', 'a', 'nap'],
+    phraseEn: 'take a nap',
+    emoji: '😴',
+    contextEn: 'Have a short little sleep during the day!',
+    contextCn: '小睡一会儿、打个盹',
+    kidTipCn: '白天睡一小会儿午觉就叫 take a nap。',
+  },
+  {
+    tokens: ['come', 'true'],
+    phraseEn: 'come true',
+    emoji: '🌠',
+    contextEn: 'When a wish or dream really happens in real life!',
+    contextCn: '成真、实现',
+    kidTipCn: '常和 wish 或 dream 搭配，表示“愿望成真”！',
+  },
+  {
+    tokens: ['passed', 'down'],
+    phraseEn: 'passed down',
+    emoji: '📜',
+    contextEn: 'Shared from grandparents and parents to children over many years!',
+    contextCn: '代代相传',
+    kidTipCn: '老一辈讲给下一辈听、一代代传下来。',
+  },
+  {
+    tokens: ['far', 'away'],
+    phraseEn: 'far away',
+    emoji: '🔭',
+    contextEn: 'A very long distance from here!',
+    contextCn: '遥远的地方',
+    kidTipCn: 'far away 连在一起表示离我们很远很远。',
+  },
+  {
+    tokens: ['in', 'the', 'end'],
+    phraseEn: 'in the end',
+    emoji: '🏁',
+    contextEn: 'At last, when the whole story or race finished!',
+    contextCn: '最后、最终',
+    kidTipCn: '放在句首告诉我们故事“到最后”发生了什么。',
+  },
+  {
+    tokens: ['turn', 'left'],
+    phraseEn: 'turn left',
+    emoji: '⬅️',
+    contextEn: 'Go toward your left-hand side!',
+    contextCn: '向左转',
+    kidTipCn: '指路常用语：往左手边拐弯。',
+  },
+  {
+    tokens: ['turn', 'right'],
+    phraseEn: 'turn right',
+    emoji: '➡️',
+    contextEn: 'Go toward your right-hand side!',
+    contextCn: '向右转',
+    kidTipCn: '指路常用语：往右手边拐弯。',
+  },
 ];
 
 /** Clean broken POS prefixes or lengthy multi-sense adult glosses into concise child-friendly Chinese. */
@@ -270,6 +350,39 @@ function findMatchingPhrase(words: Array<{ word: string }>, targetIndex: number)
       if (start + len > normalizedTokens.length) continue;
       const matches = rule.tokens.every((token, offset) => normalizedTokens[start + offset] === token);
       if (matches) return rule;
+    }
+  }
+  return null;
+}
+
+function findMatchingVisualCue(
+  cues: Array<{ icon: string; term: string; meaningEn: string }> | undefined,
+  words: Array<{ word: string }>,
+  targetIndex: number
+): { icon: string; term: string; meaningEn: string; isPhrase: boolean } | null {
+  if (!cues?.length) return null;
+  const normalizedSentence = words.map(item => normalizeDictionaryWord(item.word));
+  const targetNorm = normalizedSentence[targetIndex];
+  if (!targetNorm) return null;
+
+  for (const cue of cues) {
+    const cueTokens = cue.term
+      .split(/\s+/)
+      .map(token => normalizeDictionaryWord(token))
+      .filter(Boolean);
+    if (cueTokens.length === 0) continue;
+    if (cueTokens.length === 1 && cueTokens[0] === targetNorm) {
+      return { ...cue, isPhrase: false };
+    }
+    if (cueTokens.length > 1) {
+      const len = cueTokens.length;
+      for (let start = Math.max(0, targetIndex - len + 1); start <= targetIndex; start += 1) {
+        if (start + len > normalizedSentence.length) continue;
+        const matches = cueTokens.every((token, offset) => normalizedSentence[start + offset] === token);
+        if (matches) {
+          return { ...cue, isPhrase: true };
+        }
+      }
     }
   }
   return null;
@@ -340,7 +453,8 @@ function buildFallbackInflectionNote(
 export async function resolveContextualWordMeaning(
   rawWord: string,
   localWordIndex?: number,
-  paragraph?: ParagraphContextInput
+  paragraph?: ParagraphContextInput,
+  storyId?: string
 ): Promise<ContextualWordMeaning | null> {
   const cleanWord = stripOuterPunctuation(rawWord) || rawWord.trim();
   const normalized = normalizeDictionaryWord(rawWord);
@@ -349,9 +463,13 @@ export async function resolveContextualWordMeaning(
   const entry = lookupBundledOrSync(rawWord) ?? (await dictionaryService.lookup(rawWord));
   const override = CHILD_FRIENDLY_OVERRIDES[normalized];
 
+  const paragraphGuide = paragraph
+    ? getParagraphVisualGuide(paragraph.paragraphId, storyId)
+    : null;
+
   const guide =
-    paragraph && localWordIndex !== undefined
-      ? getParagraphVisualGuide(paragraph.paragraphId)?.wordsByIndex[localWordIndex]
+    paragraphGuide && localWordIndex !== undefined
+      ? paragraphGuide.wordsByIndex?.[localWordIndex]
       : undefined;
 
   if (guide) {
@@ -391,18 +509,32 @@ export async function resolveContextualWordMeaning(
     };
   }
 
-  if (!entry && !override) return null;
+  const matchedVisualCue =
+    paragraph && localWordIndex !== undefined
+      ? findMatchingVisualCue(paragraphGuide?.visualCues, paragraph.words, localWordIndex)
+      : null;
 
-  const baseMeaningCn = override?.meaningCn ?? sanitizeChildGlossCn(entry!.meaningCn);
-  const baseMeaningEn = override?.meaningEn ?? entry!.meaningEn;
-  const inflection = entry && !override ? buildFallbackInflectionNote(normalized, entry) : { enSuffix: '' };
+  if (!entry && !override && !matchedVisualCue) return null;
+
+  const baseMeaningCn =
+    override?.meaningCn ?? (entry ? sanitizeChildGlossCn(entry.meaningCn) : cleanWord);
+  const baseMeaningEn =
+    matchedVisualCue?.meaningEn ?? override?.meaningEn ?? entry?.meaningEn ?? cleanWord;
+  const inflection =
+    entry && !override && !matchedVisualCue
+      ? buildFallbackInflectionNote(normalized, entry)
+      : { enSuffix: '' };
 
   return {
     cleanWord,
     headword: entry?.word ?? normalized,
     phonetic: entry?.phonetic ? (entry.phonetic.startsWith('/') ? entry.phonetic : `/${entry.phonetic}/`) : '',
     partOfSpeech: entry?.partOfSpeech ?? '',
-    emoji: override?.emoji || (entry?.emoji && entry.emoji !== '📘' ? entry.emoji : '✨'),
+    emoji:
+      matchedVisualCue?.icon ||
+      override?.emoji ||
+      (entry?.emoji && entry.emoji !== '📘' ? entry.emoji : '✨'),
+    phraseEn: matchedVisualCue?.isPhrase ? matchedVisualCue.term : undefined,
     contextEn: `${baseMeaningEn}${inflection.enSuffix}`,
     contextCn: baseMeaningCn,
     kidTipCn:

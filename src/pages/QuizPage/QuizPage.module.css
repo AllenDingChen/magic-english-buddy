@@ -100,3 +100,65 @@
 .exitDialog p {
   color: var(--ink-muted, #756c7e);
 }
+
+.storyPassageModal {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.passageList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 55vh;
+  overflow-y: auto;
+}
+
+.passageItem {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 10px 12px;
+  background: var(--surface-soft, #f6f4f0);
+  border: 1px solid var(--line, #eadfd5);
+  border-radius: 14px;
+}
+
+.passageSpeakBtn {
+  flex-shrink: 0;
+  width: 34px;
+  height: 34px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 13px;
+  color: #ffffff;
+  background: var(--color-primary, #6b5ce7);
+  border: 0;
+  border-radius: 999px;
+  cursor: pointer;
+}
+
+.passageTexts {
+  min-width: 0;
+  flex: 1;
+}
+
+.passageEn {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 1.45;
+  color: var(--ink, #312850);
+}
+
+.passageCn {
+  margin: 3px 0 0;
+  font-size: 11px;
+  line-height: 1.35;
+  color: var(--ink-muted, #756c7e);
+}

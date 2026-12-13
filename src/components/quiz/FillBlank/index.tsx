@@ -6,6 +6,7 @@
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
 import type { QuizItem } from '@/db';
+import { ttsService } from '@/services/ttsService';
 import styles from './FillBlank.module.css';
 
 interface FillBlankProps {
@@ -21,20 +22,51 @@ export const FillBlank: React.FC<FillBlankProps> = ({ question, onAnswer, isAnsw
   const [selectedOption, setSelectedOption] = useState<string | null>(null);
   const [showFeedback, setShowFeedback] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [isSpeaking, setIsSpeaking] = useState(false);
   const submittedRef = useRef(false);
   const answerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSpokenIdRef = useRef<string | null>(null);
 
   useEffect(
     () => () => {
       if (answerTimerRef.current) clearTimeout(answerTimerRef.current);
+      ttsService.stop('quiz');
     },
     []
   );
+
+  const hasEnglishPrompt = /[A-Za-z]/.test(question.question);
+
+  const speakPrompt = useCallback(async () => {
+    if (!hasEnglishPrompt) return;
+    const spoken = question.question.replace(/_{2,}/g, ' ... ').trim();
+    if (!spoken) return;
+    try {
+      setIsSpeaking(true);
+      ttsService.setRate(0.85);
+      await ttsService.speak(spoken, { owner: 'quiz' });
+    } catch {
+      /* Auto-reading is supportive; never block answering. */
+    } finally {
+      setIsSpeaking(false);
+    }
+  }, [hasEnglishPrompt, question.question]);
+
+  useEffect(() => {
+    submittedRef.current = false;
+    setSelectedOption(null);
+    setShowFeedback(false);
+    setSubmitted(false);
+    if (!hasEnglishPrompt || autoSpokenIdRef.current === question.id) return;
+    autoSpokenIdRef.current = question.id;
+    void speakPrompt();
+  }, [hasEnglishPrompt, question.id, speakPrompt]);
 
   const handleSelect = useCallback(
     (value: string) => {
       if (isAnswered || submittedRef.current) return;
       submittedRef.current = true;
+      ttsService.stop('quiz');
 
       setSelectedOption(value);
       setShowFeedback(true);
@@ -42,7 +74,6 @@ export const FillBlank: React.FC<FillBlankProps> = ({ question, onAnswer, isAnsw
 
       const isCorrect = value === question.correctAnswer;
 
-      // 延迟提交答案，让用户看到反馈
       answerTimerRef.current = setTimeout(() => {
         onAnswer(value, isCorrect);
       }, 800);
@@ -50,23 +81,36 @@ export const FillBlank: React.FC<FillBlankProps> = ({ question, onAnswer, isAnsw
     [isAnswered, question.correctAnswer, onAnswer]
   );
 
-  // 解析题目文本，将 _____ 替换为可视化空白
   const renderQuestion = () => {
     const text = question.question;
     const parts = text.split('_____');
 
     return (
-      <div className={styles.questionText}>
-        {parts.map((part, index) => (
-          <React.Fragment key={index}>
-            <span>{part}</span>
-            {index < parts.length - 1 && (
-              <span className={`${styles.blank} ${selectedOption ? styles.filled : ''}`}>
-                {selectedOption || '______'}
-              </span>
-            )}
-          </React.Fragment>
-        ))}
+      <div className={styles.questionRow}>
+        <div className={styles.questionText}>
+          {parts.map((part, index) => (
+            <React.Fragment key={index}>
+              <span>{part}</span>
+              {index < parts.length - 1 && (
+                <span className={`${styles.blank} ${selectedOption ? styles.filled : ''}`}>
+                  {selectedOption || '______'}
+                </span>
+              )}
+            </React.Fragment>
+          ))}
+        </div>
+        {hasEnglishPrompt && (
+          <button
+            type="button"
+            className={styles.replayBtn}
+            onClick={() => void speakPrompt()}
+            disabled={isSpeaking}
+            aria-label="Replay question"
+            title="Listen again · 再听一遍"
+          >
+            <span aria-hidden="true">{isSpeaking ? '🔊' : '🔈'}</span>
+          </button>
+        )}
       </div>
     );
   };
@@ -80,32 +124,33 @@ export const FillBlank: React.FC<FillBlankProps> = ({ question, onAnswer, isAnsw
 
   return (
     <div className={styles.container}>
-      {/* 题目文本 */}
       <div className={styles.questionSection}>
-        <div className={styles.questionIcon}>📝</div>
+        <div className={styles.headingRow}>
+          <strong className={styles.headingEn}>Fill in the Blank</strong>
+          <span className={styles.headingCn}>选词填空</span>
+        </div>
         {renderQuestion()}
       </div>
 
-      {/* 选项 */}
       <div className={styles.options}>
         {question.options?.map((option, index) => (
           <motion.button
             key={option.value}
+            type="button"
             className={`${styles.option} ${
               selectedOption === option.value ? styles.selected : ''
             } ${getOptionState(option.value)}`}
             onClick={() => handleSelect(option.value)}
             disabled={isAnswered || submitted}
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
+            transition={{ delay: index * 0.08 }}
             whileHover={{ scale: isAnswered || submitted ? 1 : 1.02 }}
             whileTap={{ scale: isAnswered || submitted ? 1 : 0.98 }}
           >
             <span className={styles.optionLetter}>{String.fromCharCode(65 + index)}</span>
             <span className={styles.optionText}>{option.text}</span>
 
-            {/* 正确/错误图标 */}
             <AnimatePresence>
               {showFeedback && option.value === question.correctAnswer && (
                 <motion.span
@@ -134,8 +179,12 @@ export const FillBlank: React.FC<FillBlankProps> = ({ question, onAnswer, isAnsw
         ))}
       </div>
 
-      {/* 提示 */}
-      {!isAnswered && !submitted && <p className={styles.hint}>选择正确的单词填入空白处</p>}
+      {!isAnswered && !submitted && (
+        <p className={styles.hint}>
+          <strong className={styles.hintEn}>Choose the best word to complete the sentence</strong>
+          <span className={styles.hintCn}>选择正确的单词填入空白处</span>
+        </p>
+      )}
     </div>
   );
 };

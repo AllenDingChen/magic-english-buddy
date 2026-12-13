@@ -11,6 +11,7 @@ import { isTTSAbortError, ttsService } from '@/services/ttsService';
 import { readingProgressService } from '@/services/readingProgressService';
 import { convertToCard } from '@/services/cardCollectionService';
 import { resolveContextualWordMeaning } from '@/services/contextualMeaningService';
+import { getLessonArcInfo } from '@/data/storyChapters';
 import { StoryContent, ReaderControls } from '@/components/reader';
 import type { SelectedWordState } from '@/components/reader/StoryContent';
 import styles from './ReaderPage.module.css';
@@ -52,9 +53,13 @@ const ReaderPage: React.FC = () => {
   const mainRef = useRef<HTMLElement | null>(null);
   const playbackModeRef = useRef<PlaybackMode>(null);
   const activeLineRef = useRef<number>(0);
+  const autoPlayedStoryIdRef = useRef<string | null>(null);
+  const isAutoPlayAttemptRef = useRef(false);
 
   useEffect(() => setSpeed(settings.ttsSpeed), [settings.ttsSpeed]);
   useEffect(() => setShowTranslation(settings.showTranslation), [settings.showTranslation]);
+
+  const arcInfo = useMemo(() => (story ? getLessonArcInfo(story.id) : null), [story]);
 
   const paragraphWordOffsets = useMemo(() => {
     const offsets: number[] = [];
@@ -92,6 +97,7 @@ const ReaderPage: React.FC = () => {
   }, [storyId]);
 
   useEffect(() => {
+    autoPlayedStoryIdRef.current = null;
     void loadStory();
     return () => {
       ttsService.stop();
@@ -99,6 +105,7 @@ const ReaderPage: React.FC = () => {
   }, [loadStory]);
 
   const scrollParagraphIntoViewIfNeeded = useCallback((index: number) => {
+    if (index <= 0) return;
     const container = mainRef.current;
     if (!container) return;
     const card = container.querySelector<HTMLElement>(`[data-paragraph-index="${index}"]`);
@@ -122,6 +129,7 @@ const ReaderPage: React.FC = () => {
 
       switch (event.type) {
         case 'start':
+          isAutoPlayAttemptRef.current = false;
           setPlaybackError(null);
           setIsPlaying(true);
           setIsPaused(false);
@@ -141,6 +149,7 @@ const ReaderPage: React.FC = () => {
           break;
         }
         case 'end':
+          isAutoPlayAttemptRef.current = false;
           setIsPlaying(false);
           setIsPaused(false);
           setPlaybackMode(null);
@@ -160,7 +169,10 @@ const ReaderPage: React.FC = () => {
           setPlaybackMode(null);
           playbackModeRef.current = null;
           setPlayingParagraphIndex(null);
-          setPlaybackError('播放没有开始，请确认设备允许语音播放后重试。');
+          if (!isAutoPlayAttemptRef.current) {
+            setPlaybackError('播放没有开始，请确认设备允许语音播放后重试。');
+          }
+          isAutoPlayAttemptRef.current = false;
           break;
         case 'word': {
           if (event.wordIndex === undefined || !story?.content) break;
@@ -183,6 +195,7 @@ const ReaderPage: React.FC = () => {
   }, [scrollParagraphIntoViewIfNeeded, story]);
 
   const handleStop = useCallback(() => {
+    isAutoPlayAttemptRef.current = false;
     ttsService.stop('reader');
     ttsService.stop('guide');
     setIsPlaying(false);
@@ -274,12 +287,63 @@ const ReaderPage: React.FC = () => {
     [isPaused, isPlaying, loopParagraphIndex, playbackMode, playingParagraphIndex, startLinePlayback]
   );
 
+  const startContinuousPlayback = useCallback(
+    async (startIdx: number, isAutoStart = false) => {
+      if (!story?.content?.length) return;
+      setPlaybackError(null);
+      ttsService.stop('guide');
+      setPlayingGuideParagraphIndex(null);
+      setLoopParagraphIndex(null);
+
+      isAutoPlayAttemptRef.current = isAutoStart;
+      playbackModeRef.current = 'continuous';
+      activeLineRef.current = startIdx;
+      setPlaybackMode('continuous');
+      setCurrentParagraphIndex(startIdx);
+      setPlayingParagraphIndex(startIdx);
+      setCurrentWordIndex(-1);
+
+      try {
+        ttsService.setRate(speed);
+        await ttsService.speakSegments(
+          story.content.map(paragraph => paragraph.text),
+          {
+            owner: 'reader',
+            loop: isStoryLoop,
+            startIndex: startIdx,
+          }
+        );
+      } catch (error) {
+        if (!isTTSAbortError(error)) {
+          setIsPlaying(false);
+          setIsPaused(false);
+          setPlaybackMode(null);
+          playbackModeRef.current = null;
+          setPlayingParagraphIndex(null);
+          if (!isAutoStart) {
+            setPlaybackError('播放没有开始，请确认设备允许语音播放后重试。');
+          }
+        }
+      } finally {
+        if (isAutoStart) {
+          isAutoPlayAttemptRef.current = false;
+        }
+      }
+    },
+    [isStoryLoop, speed, story]
+  );
+
+  // 开启课文后直接自动朗读全文，无需手动点击开始
+  useEffect(() => {
+    if (!story?.content?.length) return;
+    if (autoPlayedStoryIdRef.current === story.id) return;
+    autoPlayedStoryIdRef.current = story.id;
+    void startContinuousPlayback(0, true);
+  }, [startContinuousPlayback, story]);
+
   /** Click bottom Continuous Play / Pause / Resume. */
   const handleContinuousPlayPause = useCallback(async () => {
     if (!story?.content?.length) return;
-    setPlaybackError(null);
-    ttsService.stop('guide');
-    setPlayingGuideParagraphIndex(null);
 
     if (isPlaying && playbackMode === 'continuous') {
       if (isPaused) ttsService.resume();
@@ -287,39 +351,10 @@ const ReaderPage: React.FC = () => {
       return;
     }
 
-    // Clear single-line loop when entering continuous multi-line playback.
-    setLoopParagraphIndex(null);
     const startIdx =
       isPlaying && playingParagraphIndex !== null ? playingParagraphIndex : 0;
-
-    playbackModeRef.current = 'continuous';
-    activeLineRef.current = startIdx;
-    setPlaybackMode('continuous');
-    setCurrentParagraphIndex(startIdx);
-    setPlayingParagraphIndex(startIdx);
-    setCurrentWordIndex(-1);
-
-    try {
-      ttsService.setRate(speed);
-      await ttsService.speakSegments(
-        story.content.map(paragraph => paragraph.text),
-        {
-          owner: 'reader',
-          loop: isStoryLoop,
-          startIndex: startIdx,
-        }
-      );
-    } catch (error) {
-      if (!isTTSAbortError(error)) {
-        setIsPlaying(false);
-        setIsPaused(false);
-        setPlaybackMode(null);
-        playbackModeRef.current = null;
-        setPlayingParagraphIndex(null);
-        setPlaybackError('播放没有开始，请确认设备允许语音播放后重试。');
-      }
-    }
-  }, [isPaused, isPlaying, isStoryLoop, playbackMode, playingParagraphIndex, speed, story]);
+    await startContinuousPlayback(startIdx, false);
+  }, [isPaused, isPlaying, playbackMode, playingParagraphIndex, startContinuousPlayback, story]);
 
   /** Toggle full-story loop without interrupting active continuous playback. */
   const handleStoryLoopToggle = useCallback(() => {
@@ -382,7 +417,7 @@ const ReaderPage: React.FC = () => {
       readingProgressService.addLookedUpWord(word);
 
       const paragraph = story?.content?.[paragraphIndex];
-      const meaning = await resolveContextualWordMeaning(word, localIndex, paragraph);
+      const meaning = await resolveContextualWordMeaning(word, localIndex, paragraph, story?.id);
       if (!meaning) return;
 
       setSelectedWord({
@@ -444,7 +479,7 @@ const ReaderPage: React.FC = () => {
     return (
       <div className={styles.loadingContainer}>
         <div className={styles.spinner} />
-        <p>正在打开故事…</p>
+        <p>Opening Story… · 正在打开故事</p>
       </div>
     );
   }
@@ -456,9 +491,9 @@ const ReaderPage: React.FC = () => {
         <h1>故事还没准备好</h1>
         <p>{loadError || '故事暂时不可用。'}</p>
         <div className={styles.errorActions}>
-          <button onClick={() => void loadStory()}>重试</button>
+          <button onClick={() => void loadStory()}>Retry · 重试</button>
           <button className={styles.secondaryBtn} onClick={() => navigate('/map')}>
-            返回地图
+            Back to Map · 返回地图
           </button>
         </div>
       </main>
@@ -475,14 +510,17 @@ const ReaderPage: React.FC = () => {
           className={styles.backBtn}
           disabled={saving}
           onClick={() => void finishReading('back')}
+          aria-label="返回地图"
         >
-          ← <span>返回</span>
+          <span className={styles.backEn}>← Back</span>
+          <span className={styles.backCn}>返回</span>
         </button>
 
         <div className={styles.heading}>
           <h1 className={styles.title}>{story.title}</h1>
           <p className={styles.titleMeta}>
-            {story.titleCn} · 第 {story.level} 级
+            <span className={styles.levelTag}>L{story.level}</span>
+            <span>{story.titleCn}</span>
           </p>
         </div>
 
@@ -497,9 +535,42 @@ const ReaderPage: React.FC = () => {
       </header>
 
       <main ref={mainRef} id="story-content" className={styles.main} tabIndex={-1}>
-        <p className={styles.readingHint}>点每行 ▶ 直接听 · 点单词看在这句话里的意思</p>
+        {arcInfo && (
+          <section
+            className={`${styles.chapterBanner} ${arcInfo.isStoryUpgrade ? styles.chapterBannerUpgrade : ''}`}
+            data-testid="chapter-story-banner"
+          >
+            <div className={styles.chapterTop}>
+              <span className={styles.chapterPill}>
+                {arcInfo.isStoryUpgrade
+                  ? `🌟 STORY UPGRADE · CHAPTER ${arcInfo.chapterNumber} (${arcInfo.partInChapter}/${arcInfo.totalParts})`
+                  : `CHAPTER ${arcInfo.chapterNumber} · PART ${arcInfo.partInChapter} OF ${arcInfo.totalParts} · ${arcInfo.chapterTitleEn.toUpperCase()}`}
+              </span>
+              <span className={styles.chapterSubCn}>{arcInfo.chapterTitleCn}</span>
+            </div>
+            <p className={styles.chapterHookEn}>{arcInfo.hookEn}</p>
+            <p className={styles.chapterHookCn}>{arcInfo.hookCn}</p>
+            {arcInfo.connectedFrom && arcInfo.connectedFrom.length > 0 && (
+              <div className={styles.connectedRow} aria-label="Connected lessons">
+                {arcInfo.connectedFrom.map(item => (
+                  <span key={item.labelEn} className={styles.connectedChip}>
+                    <span aria-hidden="true">{item.emoji}</span>
+                    <span className={styles.connectedChipEn}>{item.labelEn}</span>
+                    <span className={styles.connectedChipCn}>{item.labelCn}</span>
+                  </span>
+                ))}
+              </div>
+            )}
+          </section>
+        )}
+
+        <p className={styles.readingHint}>
+          <span className={styles.readingHintEn}>Tap ▶ to listen · Tap any word for meaning</span>
+          <span className={styles.readingHintCn}>点每行 ▶ 直接听 · 点单词看句中意思</span>
+        </p>
 
         <StoryContent
+          storyId={story.id}
           paragraphs={story.content || []}
           currentWordIndex={currentWordIndex}
           currentParagraphIndex={currentParagraphIndex}
@@ -537,7 +608,7 @@ const ReaderPage: React.FC = () => {
         {actionError && (
           <div className={styles.actionError} role="alert">
             <span>{actionError}</span>
-            <button onClick={() => pendingAction && void finishReading(pendingAction)}>重试</button>
+            <button onClick={() => pendingAction && void finishReading(pendingAction)}>Retry · 重试</button>
           </div>
         )}
 
@@ -559,7 +630,14 @@ const ReaderPage: React.FC = () => {
           disabled={saving}
           onClick={() => void finishReading('complete')}
         >
-          {saving ? '正在保存…' : '读完了，去练一练'}
+          {saving ? (
+            <span className={styles.completeEn}>Saving… · 正在保存</span>
+          ) : (
+            <>
+              <span className={styles.completeEn}>Let&apos;s Practice! →</span>
+              <span className={styles.completeCn}>读完了，去练一练</span>
+            </>
+          )}
         </button>
       </footer>
     </div>

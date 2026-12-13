@@ -35,6 +35,8 @@ interface QuizContainerProps {
   attemptStartedAt?: number;
   /** Persistence is best effort; answering remains usable if storage is unavailable. */
   onDraftChange?: (draft: QuizDraftSnapshot) => Promise<void> | void;
+  /** Opens the lesson story passage (正文) modal so children never have to guess. */
+  onViewStory?: () => void;
 }
 
 export interface QuizResultData {
@@ -76,6 +78,7 @@ export const QuizContainer: React.FC<QuizContainerProps> = ({
   initialDraft = null,
   attemptStartedAt,
   onDraftChange,
+  onViewStory,
 }) => {
   // 状态
   const [currentIndex, setCurrentIndex] = useState(initialDraft?.currentQuestionIndex ?? 0);
@@ -288,6 +291,7 @@ export const QuizContainer: React.FC<QuizContainerProps> = ({
           total={questions.length}
           progress={progress}
           onExit={onExit}
+          onViewStory={onViewStory}
         />
       )}
 

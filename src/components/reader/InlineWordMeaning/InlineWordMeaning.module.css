@@ -58,13 +58,19 @@
 .phraseChip {
   display: inline-flex;
   align-items: center;
+  gap: 3px;
   padding: 2px 8px;
   font-size: 12px;
-  font-weight: var(--font-bold);
+  font-weight: var(--font-extrabold);
   color: var(--color-primary);
   background: var(--surface-card, #ffffff);
   border: 1px solid color-mix(in srgb, var(--color-primary) 28%, transparent);
   border-radius: var(--radius-full);
+}
+
+.phraseLead {
+  font-size: 10.5px;
+  opacity: 0.76;
 }
 
 .actions {
@@ -81,17 +87,35 @@
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 4px;
+  gap: 5px;
   border-radius: 10px;
   cursor: pointer;
-  font-size: 13px;
-  font-weight: var(--font-semibold);
   touch-action: manipulation;
+}
+
+.btnTextStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.06;
+}
+
+.btnTextEn {
+  font-size: 12.5px;
+  font-weight: var(--font-extrabold);
+  white-space: nowrap;
+}
+
+.btnTextCn {
+  font-size: 9.5px;
+  font-weight: var(--font-medium);
+  opacity: 0.78;
+  white-space: nowrap;
 }
 
 .speakBtn {
   min-width: 38px;
-  padding: 0 10px;
+  padding: 4px 10px;
   color: #ffffff;
   background: var(--color-primary);
   border: 0;
@@ -102,7 +126,7 @@
 }
 
 .saveBtn {
-  padding: 0 10px;
+  padding: 4px 10px;
   color: var(--color-primary);
   background: var(--surface-card, #ffffff);
   border: 1px solid color-mix(in srgb, var(--color-primary) 35%, var(--line));
@@ -136,14 +160,15 @@
   margin-top: 10px;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 5px;
 }
 
 .englishExplain {
   margin: 0;
   padding: 8px 10px;
-  font-size: 0.94rem;
-  line-height: 1.45;
+  font-size: 0.98rem;
+  font-weight: var(--font-semibold);
+  line-height: 1.48;
   color: var(--ink, var(--text-primary));
   background: var(--surface-card, #ffffff);
   border-radius: 10px;
@@ -154,8 +179,9 @@
   display: inline-block;
   margin-right: 6px;
   padding: 1px 6px;
-  font-size: 11px;
+  font-size: 10.5px;
   font-weight: var(--font-extrabold);
+  letter-spacing: 0.03em;
   color: #0e7490;
   background: #e0f7fa;
   border-radius: 6px;
@@ -164,31 +190,32 @@
 
 .contextMeaningRow {
   margin: 0;
-  font-size: 0.95rem;
-  line-height: 1.5;
-  color: var(--ink, var(--text-primary));
+  font-size: 0.8rem;
+  line-height: 1.45;
+  color: var(--ink-muted, var(--text-secondary));
   overflow-wrap: anywhere;
 }
 
 .badgeCn {
   display: inline-block;
   margin-right: 6px;
-  padding: 1px 6px;
-  font-size: 11.5px;
-  font-weight: var(--font-bold);
+  padding: 1px 5px;
+  font-size: 10px;
+  font-weight: var(--font-semibold);
   color: var(--color-primary);
   background: var(--surface-card, #ffffff);
-  border-radius: 6px;
+  border-radius: 5px;
 }
 
 .contextMeaningStrong {
-  font-weight: var(--font-bold);
+  font-weight: var(--font-semibold);
+  color: var(--ink, var(--text-primary));
 }
 
 .kidTip {
   margin: 0;
-  font-size: 0.85rem;
-  line-height: 1.45;
+  font-size: 0.76rem;
+  line-height: 1.42;
   color: var(--ink-muted, var(--text-secondary));
   overflow-wrap: anywhere;
 }

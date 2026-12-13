@@ -41,7 +41,12 @@ export const ReaderControls = memo<ReaderControlsProps>(
     onTranslationToggle,
   }) => {
     const isActivelySpeakingContinuous = isContinuousPlaying && !isPaused;
-    const playText = isActivelySpeakingContinuous
+    const playTextEn = isActivelySpeakingContinuous
+      ? 'Pause'
+      : isContinuousPlaying && isPaused
+        ? 'Resume'
+        : 'Play All';
+    const playTextCn = isActivelySpeakingContinuous
       ? '暂停'
       : isContinuousPlaying && isPaused
         ? '继续'
@@ -57,11 +62,15 @@ export const ReaderControls = memo<ReaderControlsProps>(
             isActivelySpeakingContinuous && styles.playing
           )}
           onClick={onContinuousPlayPause}
+          aria-label={playTextCn}
         >
           <span className={styles.btnIcon} aria-hidden="true">
             {isActivelySpeakingContinuous ? '⏸' : '▶'}
           </span>
-          <span className={styles.btnLabel}>{playText}</span>
+          <span className={styles.labelStack}>
+            <span className={styles.labelEn}>{playTextEn}</span>
+            <span className={styles.labelCn}>{playTextCn}</span>
+          </span>
         </button>
 
         <button
@@ -73,12 +82,16 @@ export const ReaderControls = memo<ReaderControlsProps>(
           )}
           onClick={onStoryLoopToggle}
           aria-pressed={isStoryLoop}
-          title={isStoryLoop ? '关闭全文循环' : '开启全文循环'}
+          aria-label="全文循环"
+          title={isStoryLoop ? 'Turn off story loop · 关闭全文循环' : 'Loop full story · 开启全文循环'}
         >
           <span className={styles.btnIcon} aria-hidden="true">
             🔁
           </span>
-          <span className={styles.btnLabel}>全文循环</span>
+          <span className={styles.labelStack}>
+            <span className={styles.labelEn}>Loop All</span>
+            <span className={styles.labelCn}>全文循环</span>
+          </span>
         </button>
 
         {isAnyPlaying && (
@@ -86,11 +99,15 @@ export const ReaderControls = memo<ReaderControlsProps>(
             type="button"
             className={clsx(styles.controlBtn, styles.stopBtn)}
             onClick={onStop}
+            aria-label="停止"
           >
             <span className={styles.btnIcon} aria-hidden="true">
               ⏹
             </span>
-            <span className={styles.btnLabel}>停止</span>
+            <span className={styles.labelStack}>
+              <span className={styles.labelEn}>Stop</span>
+              <span className={styles.labelCn}>停止</span>
+            </span>
           </button>
         )}
 
@@ -103,12 +120,16 @@ export const ReaderControls = memo<ReaderControlsProps>(
           )}
           onClick={onTranslationToggle}
           aria-pressed={showTranslation}
-          title={showTranslation ? '隐藏中文译文' : '显示中文译文'}
+          aria-label="译文"
+          title={showTranslation ? 'Hide Chinese · 隐藏中文译文' : 'Show Chinese · 显示中文译文'}
         >
           <span className={styles.btnIcon} aria-hidden="true">
             📖
           </span>
-          <span className={styles.btnLabel}>译文</span>
+          <span className={styles.labelStack}>
+            <span className={styles.labelEn}>Chinese</span>
+            <span className={styles.labelCn}>译文</span>
+          </span>
         </button>
       </div>
     );

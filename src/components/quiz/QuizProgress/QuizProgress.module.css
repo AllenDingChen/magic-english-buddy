@@ -62,3 +62,36 @@
 .placeholder {
   width: 36px;
 }
+
+.storyBtn {
+  min-height: 36px;
+  padding: 3px 10px;
+  display: inline-flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  line-height: 1.05;
+  color: var(--color-primary, #6b5ce7);
+  background: var(--surface-card, #fff);
+  border: 1px solid color-mix(in srgb, var(--color-primary) 34%, var(--line, #eadfd5));
+  border-radius: 12px;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.storyBtnEn {
+  font-size: 12px;
+  font-weight: var(--font-extrabold);
+  white-space: nowrap;
+}
+
+.storyBtnCn {
+  font-size: 9.5px;
+  opacity: 0.78;
+  white-space: nowrap;
+}
+
+:is(.exitBtn, .storyBtn):focus-visible {
+  outline: 3px solid var(--color-primary, #6b5ce7);
+  outline-offset: 2px;
+}

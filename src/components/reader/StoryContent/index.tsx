@@ -5,7 +5,7 @@
 
 import { Fragment, memo, useCallback } from 'react';
 import clsx from 'clsx';
-import { getParagraphVisualGuide } from '@/data/lessonGuides/earlyLessons';
+import { getParagraphVisualGuide } from '@/data/lessonGuides';
 import type { ContextualWordMeaning } from '@/services/contextualMeaningService';
 import { WordHighlight } from '../WordHighlight';
 import { LessonIllustration } from '../LessonIllustration';
@@ -35,6 +35,8 @@ export interface SelectedWordState {
 }
 
 interface StoryContentProps {
+  /** 故事 ID（用于解析 L2–L7 段落图例与英文讲解） */
+  storyId?: string;
   /** 段落数据 */
   paragraphs: ParagraphData[];
   /** 当前高亮的单词索引 (全局索引) */
@@ -85,6 +87,7 @@ interface StoryContentProps {
 
 export const StoryContent = memo<StoryContentProps>(
   ({
+    storyId,
     paragraphs,
     currentWordIndex,
     currentParagraphIndex,
@@ -141,7 +144,7 @@ export const StoryContent = memo<StoryContentProps>(
           const isHighlightedCard =
             isThisLineActiveSession ||
             (playingParagraphIndex === null && paragraphIndex === currentParagraphIndex);
-          const visualGuide = getParagraphVisualGuide(paragraph.paragraphId);
+          const visualGuide = getParagraphVisualGuide(paragraph.paragraphId, storyId);
           const isGuideSpeaking = playingGuideParagraphIndex === paragraphIndex;
           const lineNumber = paragraphIndex + 1;
 
@@ -160,6 +163,7 @@ export const StoryContent = memo<StoryContentProps>(
               {visualGuide && (
                 <LessonIllustration
                   sceneId={visualGuide.sceneId}
+                  scene={visualGuide.scene}
                   captionEn={visualGuide.sceneCaptionEn}
                   isActive={isThisLineSpeaking}
                 />
@@ -190,10 +194,13 @@ export const StoryContent = memo<StoryContentProps>(
                         onClick={() => onLineLoopToggle(paragraphIndex)}
                         aria-pressed={isThisLineLooping}
                         aria-label={`循环第 ${lineNumber} 句`}
-                        title={isThisLineLooping ? '关闭本句循环' : '循环播放这一句'}
+                        title={isThisLineLooping ? 'Turn off loop · 关闭本句循环' : 'Loop this line · 循环播放这一句'}
                       >
                         <span aria-hidden="true">🔁</span>
-                        <span>循环</span>
+                        <span className={styles.loopLabelStack}>
+                          <span className={styles.loopLabelEn}>Loop</span>
+                          <span className={styles.loopLabelCn}>循环</span>
+                        </span>
                       </button>
                     )}
                   </div>

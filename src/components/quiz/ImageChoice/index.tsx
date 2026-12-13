@@ -1,12 +1,12 @@
 /**
  * ImageChoice 组件
- * 听音辨图题型 - 听音频选择正确的图片
+ * 选择题：自动朗读英文题目，无需大按钮“听题目”，仅保留轻量行内重播喇叭图标
  */
 
 import React, { useState, useCallback, useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import type { QuizItem } from '@/db';
-import { ttsService } from '@/services/ttsService';
+import { isTTSAbortError, ttsService } from '@/services/ttsService';
 import { getQuizEmoji } from '../quizIllustrations';
 import styles from './ImageChoice.module.css';
 
@@ -31,6 +31,7 @@ export const ImageChoice: React.FC<ImageChoiceProps> = ({
   const hintUsedRef = useRef(hintUsed);
   const answerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const hintTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  const autoSpokenQuestionIdRef = useRef<string | null>(null);
 
   useEffect(
     () => () => {
@@ -41,31 +42,41 @@ export const ImageChoice: React.FC<ImageChoiceProps> = ({
     []
   );
 
-  // 播放音频
-  const playAudio = useCallback(async () => {
-    if (isPlaying) return;
-    setAudioError(null);
-    try {
-      setIsPlaying(true);
-      ttsService.setRate(0.8);
-      await ttsService.speak(question.question, { owner: 'quiz' });
-    } catch (error) {
-      if (!(error instanceof Error && error.name === 'AbortError')) {
-        setAudioError('语音没有播放成功，请直接看英文单词再选择图片。');
+  const speakQuestion = useCallback(
+    async (isAutoStart = false) => {
+      if (!question.question) return;
+      setAudioError(null);
+      try {
+        setIsPlaying(true);
+        ttsService.setRate(0.85);
+        await ttsService.speak(question.question, { owner: 'quiz' });
+      } catch (error) {
+        if (!isAutoStart && !isTTSAbortError(error)) {
+          setAudioError('Audio unavailable — read the English question above · 请直接看英文题目选择');
+        }
+      } finally {
+        setIsPlaying(false);
       }
-    } finally {
-      setIsPlaying(false);
-    }
-  }, [isPlaying, question]);
+    },
+    [question.question]
+  );
 
-  // 选择选项
+  // 题目出现时直接自动朗读，不需要点击大按钮
+  useEffect(() => {
+    selectedRef.current = false;
+    setSelectedOption(null);
+    if (autoSpokenQuestionIdRef.current === question.id) return;
+    autoSpokenQuestionIdRef.current = question.id;
+    void speakQuestion(true);
+  }, [question.id, speakQuestion]);
+
   const handleSelect = useCallback(
     (value: string) => {
       if (selectedRef.current) return;
       selectedRef.current = true;
+      ttsService.stop('quiz');
       setSelectedOption(value);
 
-      // 延迟提交，让用户看到选中效果
       answerTimerRef.current = setTimeout(() => {
         onAnswer(value);
       }, 300);
@@ -73,34 +84,38 @@ export const ImageChoice: React.FC<ImageChoiceProps> = ({
     [onAnswer]
   );
 
-  // 使用提示
   const handleHint = useCallback(() => {
     if (hintUsed || hintUsedRef.current) return;
     hintUsedRef.current = true;
     onHint();
-    setHintMessage(`💡 要找的是 “${question.question}” 对应的图片。已使用提示（-5 魔力值）`);
+    setHintMessage(`💡 Look for "${question.question}" (-5 MP · 已使用提示)`);
     hintTimerRef.current = setTimeout(() => setHintMessage(null), 3000);
   }, [hintUsed, onHint, question.question]);
 
   return (
     <div className={styles.container}>
-      {/* 题目区域 */}
       <div className={styles.questionSection}>
-        <h2 className={styles.title}>🎧 看一看，选一选</h2>
-        <p className={styles.instruction}>一起读题目，也可以点喇叭听题，再选答案</p>
-        <p className={styles.questionWord} lang="en">
-          {question.question}
-        </p>
+        <div className={styles.headingGroup}>
+          <h2 className={styles.title}>Listen &amp; Choose</h2>
+          <p className={styles.instruction}>听题目，直接选出正确答案</p>
+        </div>
 
-        <motion.button
-          className={`${styles.playBtn} ${isPlaying ? styles.playing : ''}`}
-          onClick={playAudio}
-          whileTap={{ scale: 0.95 }}
-          disabled={isPlaying}
-        >
-          <span className={styles.playIcon}>{isPlaying ? '🔊' : '🔈'}</span>
-          <span className={styles.playText}>{isPlaying ? '播放中...' : '听题目'}</span>
-        </motion.button>
+        <div className={styles.questionRow}>
+          <p className={styles.questionWord} lang="en">
+            {question.question}
+          </p>
+          <button
+            type="button"
+            className={`${styles.replayIconBtn} ${isPlaying ? styles.playing : ''}`}
+            onClick={() => void speakQuestion(false)}
+            disabled={isPlaying}
+            aria-label="Replay question"
+            title="Listen again · 再听一遍"
+          >
+            <span aria-hidden="true">{isPlaying ? '🔊' : '🔈'}</span>
+          </button>
+        </div>
+
         {audioError && (
           <p className={styles.audioError} role="alert">
             {audioError}
@@ -108,16 +123,16 @@ export const ImageChoice: React.FC<ImageChoiceProps> = ({
         )}
       </div>
 
-      {/* 选项区域 */}
       <div className={styles.optionsGrid}>
         {question.options?.map((option, index) => (
           <motion.button
             key={option.value}
+            type="button"
             className={`${styles.option} ${selectedOption === option.value ? styles.selected : ''}`}
             onClick={() => handleSelect(option.value)}
-            initial={{ opacity: 0, y: 20 }}
+            initial={{ opacity: 0, y: 16 }}
             animate={{ opacity: 1, y: 0 }}
-            transition={{ delay: index * 0.1 }}
+            transition={{ delay: index * 0.08 }}
             whileHover={{ scale: 1.02 }}
             whileTap={{ scale: 0.98 }}
           >
@@ -135,7 +150,6 @@ export const ImageChoice: React.FC<ImageChoiceProps> = ({
         ))}
       </div>
 
-      {/* 提示按钮和消息 */}
       <div className={styles.hintSection}>
         {hintMessage && (
           <motion.div
@@ -148,11 +162,17 @@ export const ImageChoice: React.FC<ImageChoiceProps> = ({
           </motion.div>
         )}
         <button
+          type="button"
           className={styles.hintBtn}
           onClick={handleHint}
           disabled={hintUsed || hintUsedRef.current}
         >
-          {hintUsed || hintUsedRef.current ? '💡 已使用提示' : '💡 提示 (-5 MP)'}
+          <span className={styles.hintEn}>
+            {hintUsed || hintUsedRef.current ? '💡 Hint Used' : '💡 Hint (-5 MP)'}
+          </span>
+          <span className={styles.hintCn}>
+            {hintUsed || hintUsedRef.current ? '已使用提示' : '提示'}
+          </span>
         </button>
       </div>
     </div>

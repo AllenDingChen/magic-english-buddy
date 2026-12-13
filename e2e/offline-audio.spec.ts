@@ -83,11 +83,18 @@ test('all audio is opt-in, survives offline reload, and can be removed without d
   await page.reload();
   await expect.poll(() => page.evaluate(() => !!navigator.serviceWorker.controller)).toBe(true);
   await context.setOffline(true);
-  await page.goto(`${root}/reader/l7_001`);
   const requestCount = audioRequests.length;
-  await page.getByRole('button', { name: /播放$/ }).click();
-  await expect(page.getByRole('button', { name: /暂停$/ })).toBeVisible();
+  await page.goto(`${root}/reader/l7_001`);
+  await expect(page.getByTestId('scene-illustration-l7_001_p1')).toBeVisible();
+  const pauseBtn = page.getByRole('button', { name: /暂停$/ });
+  const playBtn = page.getByRole('button', { name: /播放$/ });
+  await expect(pauseBtn.or(playBtn)).toBeVisible();
+  if (await playBtn.isVisible()) {
+    await playBtn.click();
+  }
+  await expect(pauseBtn).toBeVisible();
   await page.getByRole('button', { name: /停止$/ }).click();
+  await expect(playBtn).toBeVisible();
   expect(audioRequests.length).toBe(requestCount);
   await page.goto(`${root}/settings`);
   await expect(page.getByRole('button', { name: '已全部下载', exact: true })).toBeVisible();

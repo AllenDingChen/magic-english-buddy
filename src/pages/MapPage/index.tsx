@@ -1,45 +1,55 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useMemo, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import {
   ArrowRight,
   BookOpen,
   Check,
-  ChevronRight,
   Clock3,
   Flame,
   LockKeyhole,
   Sparkles,
-  Sprout,
 } from 'lucide-react';
 import { db, type User, type UserProgress } from '@/db';
 import { initializeAppData, needsInitialization } from '@/services/dataInitService';
 import { getUserMapNodes } from '@/services/mapProgressService';
 import { getEffectiveStreak } from '@/services/learningActivityService';
 import { getStoryById } from '@/data';
+import { getLessonArcInfo } from '@/data/storyChapters';
 import { findActiveNode, generateUnifiedMapData, type UnifiedMapNode } from '@/data/unifiedMap';
 import { useAppStore } from '@/stores/useAppStore';
 import AppShell from '@/components/common/AppShell';
-import BuddyScene from '@/components/common/BuddyScene';
 import { Button, Modal } from '@/components/common';
 import styles from './MapPage.module.css';
 
 const mapData = generateUnifiedMapData();
 const regionIcons = ['🌲', '⛰️', '🌊', '☁️', '⭐', '⏳', '💎'];
-const regionDescriptions = [
-  '从一个单词开始，认识身边的小小世界。',
-  '让声音带路，发现山谷里的新故事。',
-  '跟随好奇心，潜入蓝色的故事世界。',
-  '穿过云朵，和城堡里的朋友一起冒险。',
-  '点亮一颗星，读懂一个更大的世界。',
-  '和伙伴穿越时光，发现新的可能。',
-  '用学到的英语，完成你的魔法冒险。',
-];
-const typeLabels: Record<string, string> = {
+
+const typeLabelsEn: Record<string, string> = {
+  story: 'Story',
+  boss: 'Boss Finale',
+  challenge: 'Challenge',
+  bonus: 'Bonus',
+};
+
+const typeLabelsCn: Record<string, string> = {
   story: '故事阅读',
-  boss: '区域挑战',
+  boss: '区域终章',
   challenge: '趣味练习',
   bonus: '奖励关卡',
 };
+
+interface ChapterGroup {
+  chapterNumber: number;
+  titleEn: string;
+  titleCn: string;
+  lessons: Array<{
+    node: UnifiedMapNode;
+    indexInRegion: number;
+    isStoryUpgrade: boolean;
+    hookEn: string;
+    hookCn: string;
+  }>;
+}
 
 export default function MapPage() {
   const navigate = useNavigate();
@@ -51,6 +61,7 @@ export default function MapPage() {
   const [selected, setSelected] = useState<UnifiedMapNode | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(false);
+
   const load = useCallback(async () => {
     setLoading(true);
     setError(false);
@@ -73,8 +84,6 @@ export default function MapPage() {
         useAppStore.getState().activateLearningProfile(savedUser);
       }
       const userNodes = await getUserMapNodes(savedUser.id);
-      // A profile switch can finish a newer request while this older request is
-      // still resolving. Do not paint the old profile's map in that case.
       const latestActiveProfileId = (await db.learningMeta.get('activeProfileId'))?.value;
       if (latestActiveProfileId && latestActiveProfileId !== savedUser.id) return;
       const merged = mapData.nodes.map(node => {
@@ -104,176 +113,279 @@ export default function MapPage() {
       setLoading(false);
     }
   }, [currentUserId, navigate]);
+
   useEffect(() => {
     void load();
   }, [load]);
+
   const activeNode = findActiveNode(nodes);
   const activeStory = activeNode?.storyId ? getStoryById(activeNode.storyId) : null;
+  const activeSection = activeNode ? mapData.sections[activeNode.level - 1] : null;
+  const activeRegionNodes = useMemo(
+    () => (activeNode ? nodes.filter(n => n.level === activeNode.level) : []),
+    [activeNode, nodes]
+  );
+  const activeIndexInRegion = useMemo(
+    () => (activeNode ? activeRegionNodes.findIndex(n => n.id === activeNode.id) : -1),
+    [activeNode, activeRegionNodes]
+  );
+  const activeArc = useMemo(
+    () =>
+      activeNode?.storyId
+        ? getLessonArcInfo(
+            activeNode.storyId,
+            activeIndexInRegion >= 0 ? activeIndexInRegion : 0,
+            activeSection?.region.name,
+            activeSection?.region.nameCn
+          )
+        : null,
+    [activeIndexInRegion, activeNode, activeSection]
+  );
+
+  // 5-lesson strip for the current active chapter right on the first screen
+  const activeChapterNodes = useMemo(() => {
+    if (!activeNode || activeIndexInRegion < 0) return [];
+    const start = Math.floor(activeIndexInRegion / 5) * 5;
+    return activeRegionNodes.slice(start, start + 5).map((node, offset) => ({
+      node,
+      lessonNum: start + offset + 1,
+      partNum: offset + 1,
+      isUpgrade: offset === 4 || node.storyId === 'l1_b01' || node.storyId === 'l1_b02',
+    }));
+  }, [activeIndexInRegion, activeNode, activeRegionNodes]);
+
   const section = mapData.sections[region - 1]!;
-  const regionNodes = nodes.filter(n => n.level === region);
+  const regionNodes = useMemo(() => nodes.filter(n => n.level === region), [nodes, region]);
   const completed = regionNodes.filter(n => n.completed).length;
   const selectedStory = selected?.storyId ? getStoryById(selected.storyId) : null;
+
+  // Group region lessons into 5-lesson connected story chapters
+  const chapterGroups = useMemo<ChapterGroup[]>(() => {
+    const groups = new Map<number, ChapterGroup>();
+    regionNodes.forEach((node, index) => {
+      const arc = getLessonArcInfo(
+        node.storyId || node.id,
+        index,
+        section.region.name,
+        section.region.nameCn
+      );
+      const chapterNum = arc?.chapterNumber ?? Math.floor(index / 5) + 1;
+      if (!groups.has(chapterNum)) {
+        groups.set(chapterNum, {
+          chapterNumber: chapterNum,
+          titleEn: arc?.chapterTitleEn ?? `Chapter ${chapterNum}`,
+          titleCn: arc?.chapterTitleCn ?? `第 ${chapterNum} 章`,
+          lessons: [],
+        });
+      }
+      groups.get(chapterNum)!.lessons.push({
+        node,
+        indexInRegion: index,
+        isStoryUpgrade: Boolean(arc?.isStoryUpgrade),
+        hookEn: arc?.hookEn ?? '',
+        hookCn: arc?.hookCn ?? '',
+      });
+    });
+    return [...groups.values()];
+  }, [regionNodes, section]);
+
   const startNode = (node: UnifiedMapNode) => {
     if (!node.unlocked || !node.storyId) return;
-    navigate(
-      `/${node.type === 'challenge' || node.type === 'bonus' ? 'quiz' : 'reader'}/${node.storyId}`
-    );
+    const targetStory = getStoryById(node.storyId);
+    navigate(`/${targetStory?.content?.length ? 'reader' : 'quiz'}/${node.storyId}`);
   };
+
+  const handleLessonClick = (node: UnifiedMapNode) => {
+    if (node.unlocked) {
+      startNode(node);
+    } else {
+      setSelected(node);
+    }
+  };
+
+  const primaryCtaAriaLabel = activeNode?.completed
+    ? '再读一次'
+    : progress?.totalStoriesRead
+      ? '继续学习'
+      : '开始第一个故事';
+
+  const primaryCtaEn = activeNode?.completed
+    ? 'Replay Lesson'
+    : progress?.totalStoriesRead
+      ? `Continue Lesson ${activeIndexInRegion + 1}`
+      : 'Start Lesson 1';
+
   return (
     <AppShell
       title={user?.name === '小小探险队' ? '一起学英语' : user ? `你好，${user.name}` : '魔法地图'}
-      subtitle="和老师、伙伴一起，听一个新的故事。"
+      subtitle="Tap your current lesson to start listening right away · 首屏直达当前课程"
     >
       {loading ? (
         <div className={styles.status} role="status">
-          正在展开你的魔法地图…
+          Opening your lessons… · 正在展开课程
         </div>
       ) : error ? (
         <div className={styles.status} role="alert">
-          <h2>地图暂时没有打开</h2>
+          <h2>Could not load map · 地图暂时没有打开</h2>
           <p>你的学习记录仍在这台设备上，请再试一次。</p>
-          <Button onClick={load}>重新加载</Button>
+          <Button onClick={load}>Reload · 重新加载</Button>
         </div>
       ) : (
-        <div data-testid="map-page">
-          <div className={styles.topGrid}>
-            <section className={styles.hero}>
-              <div className={styles.heroCopy}>
-                <span className={styles.overline}>
-                  <span /> {activeNode?.completed ? '重温你的冒险' : '今天的冒险'}
+        <div className={styles.page} data-testid="map-page">
+          {/* FIRST SCREEN: Direct Current Lesson Spotlight + Active 5-Lesson Chapter Strip */}
+          {activeNode && (
+            <section
+              className={`${styles.currentSpotlight} ${activeArc?.isStoryUpgrade ? styles.spotlightUpgrade : ''}`}
+              data-testid="current-lesson-spotlight"
+            >
+              <div className={styles.spotlightTopBar}>
+                <span className={styles.spotlightBadge}>
+                  {activeArc?.isStoryUpgrade
+                    ? `🌟 STORY UPGRADE · L${activeNode.level} LESSON ${String(activeIndexInRegion + 1).padStart(2, '0')}`
+                    : `CURRENT LESSON · L${activeNode.level} LESSON ${String(activeIndexInRegion + 1).padStart(2, '0')}`}
                 </span>
-                <h2>
-                  每一个故事，
-                  <br />
-                  都是一场<span>小魔法。</span>
-                </h2>
-                <p>
-                  和 {user?.buddyName || '伙伴'} 一起听一听、读一读，
-                  <br className={styles.desktopBreak} />
-                  把好奇心变成新的英语超能力。
-                </p>
-                {activeNode && (
-                  <Button
-                    onClick={() => startNode(activeNode)}
-                    rightIcon={<ArrowRight size={17} />}
-                  >
-                    {activeNode.completed
-                      ? '再读一次'
-                      : progress?.totalStoriesRead
-                        ? '继续学习'
-                        : '开始第一个故事'}
-                  </Button>
-                )}
-                {activeStory && (
-                  <span className={styles.heroMeta}>
-                    {activeStory.titleCn} <span>·</span> 约 {activeStory.metadata.estimatedTime}{' '}
-                    分钟
+
+                <Link to="/scroll" className={styles.miniStats} aria-label="本设备的学习记录">
+                  <span className={styles.miniStatPill}>
+                    <Flame size={13} />
+                    <strong>{progress ? getEffectiveStreak(progress) : 0}d</strong>
                   </span>
-                )}
-              </div>
-              <BuddyScene className={styles.heroArt} />
-              <span className={styles.heroFootnote}>A LITTLE STORY. A LITTLE MAGIC.</span>
-            </section>
-            <aside className={styles.buddyCard}>
-              <div className={styles.cardHeading}>
-                <Sparkles size={18} />
-                <span>我们的魔法伙伴</span>
-                <Link to="/scroll" aria-label="查看伙伴成长">
-                  <ChevronRight size={18} />
+                  <span className={styles.miniStatPill}>
+                    <Sparkles size={13} />
+                    <strong>{progress?.magicPower ?? 0}</strong>
+                  </span>
+                  <span className={styles.miniStatPill}>
+                    <BookOpen size={13} />
+                    <strong>{progress?.totalStoriesRead ?? 0}</strong>
+                  </span>
                 </Link>
               </div>
-              <div className={styles.buddyIdentity}>
-                <span className={styles.buddyEmoji} aria-hidden="true">
-                  {['🥚', '🐣', '🐲', '🦋'][(progress?.buddyStage ?? 1) - 1]}
-                </span>
-                <div>
-                  <h3>{user?.buddyName}</h3>
-                  <span>和你一起，一点点长大</span>
-                </div>
-              </div>
-              <div className={styles.buddyMessage}>
-                “ 不用着急，我会陪你
-                <br />
-                读懂每一个新单词。 ”
-              </div>
-              <Link to="/scroll" className={styles.buddyLink}>
-                查看这台设备的学习记录 <ArrowRight size={15} />
-              </Link>
-            </aside>
-          </div>
-          <section className={styles.stats} aria-label="本设备的学习记录">
-            <div>
-              <span className={`${styles.statIcon} ${styles.amber}`}>
-                <Flame size={20} />
-              </span>
-              <strong>
-                {progress ? getEffectiveStreak(progress) : 0}
-                <small>天</small>
-              </strong>
-              <span>连续学习</span>
-            </div>
-            <div>
-              <span className={`${styles.statIcon} ${styles.lilac}`}>
-                <Sparkles size={20} />
-              </span>
-              <strong>{progress?.magicPower ?? 0}</strong>
-              <span>积累魔力</span>
-            </div>
-            <div>
-              <span className={`${styles.statIcon} ${styles.green}`}>
-                <BookOpen size={20} />
-              </span>
-              <strong>
-                {progress?.totalStoriesRead ?? 0}
-                <small>篇</small>
-              </strong>
-              <span>读过的故事</span>
-            </div>
-          </section>
-          <section className={styles.explore} aria-labelledby="explore-heading">
-            <div className={styles.sectionHeading}>
-              <div>
-                <span className={styles.overline}>YOUR LEARNING JOURNEY</span>
-                <h2 id="explore-heading">探索魔法世界</h2>
-              </div>
-              <span className={styles.worldCount}>7 个世界 · 一步步探索</span>
-            </div>
-            <div className={styles.regions} role="group" aria-label="选择学习区域">
-              {mapData.sections.map((s, index) => (
-                <button
-                  key={s.level}
-                  className={`${styles.regionTab} ${region === s.level ? styles.regionActive : ''}`}
-                  onClick={() => setRegion(s.level)}
-                  aria-pressed={region === s.level}
-                >
-                  <span className={styles.regionEmoji} aria-hidden="true">
-                    {regionIcons[index]}
+
+              <div className={styles.spotlightMain}>
+                <div className={styles.spotlightIdentity}>
+                  <span className={styles.spotlightEmoji} aria-hidden="true">
+                    {activeNode.emoji || '📖'}
                   </span>
-                  <strong>{s.region.nameCn}</strong>
-                  <span>
-                    LEVEL {s.level}
-                    {!nodes.some(n => n.level === s.level && n.unlocked) && (
-                      <LockKeyhole size={11} aria-label="未解锁" />
+                  <div className={styles.spotlightTitles}>
+                    <h2 className={styles.spotlightTitleEn} lang="en">
+                      {activeNode.title}
+                    </h2>
+                    <p className={styles.spotlightTitleCn}>
+                      {activeNode.titleCn}
+                      {activeStory && (
+                        <span> · ~{activeStory.metadata.estimatedTime} min</span>
+                      )}
+                    </p>
+                    {activeArc && (
+                      <p className={styles.spotlightHookEn}>
+                        <span className={styles.chapterTag}>
+                          Ch.{activeArc.chapterNumber} ({activeArc.partInChapter}/{activeArc.totalParts})
+                        </span>
+                        {activeArc.hookEn}
+                      </p>
                     )}
+                  </div>
+                </div>
+
+                <button
+                  type="button"
+                  className={styles.startNowBtn}
+                  aria-label={primaryCtaAriaLabel}
+                  onClick={() => startNode(activeNode)}
+                >
+                  <span className={styles.startNowText}>
+                    <span className={styles.startNowEn}>{primaryCtaEn}</span>
+                    <span className={styles.startNowCn}>{primaryCtaAriaLabel}</span>
                   </span>
+                  <ArrowRight size={19} />
                 </button>
-              ))}
+              </div>
+
+              {activeChapterNodes.length > 0 && (
+                <div className={styles.chapterStrip}>
+                  <div className={styles.chapterStripHeader}>
+                    <span className={styles.chapterStripTitleEn}>
+                      Chapter {activeArc?.chapterNumber ?? 1}: {activeArc?.chapterTitleEn}
+                    </span>
+                    <span className={styles.chapterStripTitleCn}>
+                      每 5 课故事升级 · {activeArc?.chapterTitleCn}
+                    </span>
+                  </div>
+                  <div className={styles.chapterSteps}>
+                    {activeChapterNodes.map(step => {
+                      const isCurrent = step.node.id === activeNode.id;
+                      return (
+                        <button
+                          key={step.node.id}
+                          type="button"
+                          className={`${styles.stepPill} ${isCurrent ? styles.stepCurrent : ''} ${step.node.completed ? styles.stepDone : ''} ${step.isUpgrade ? styles.stepUpgrade : ''}`}
+                          onClick={() => handleLessonClick(step.node)}
+                          aria-label={`Jump to Lesson ${step.lessonNum}: ${step.node.title}`}
+                        >
+                          <span className={styles.stepEmoji} aria-hidden="true">
+                            {step.node.emoji || '📖'}
+                          </span>
+                          <span className={styles.stepLabelEn}>
+                            {step.isUpgrade ? '★5 Story+' : `L${step.lessonNum}`}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+            </section>
+          )}
+
+          {/* Compact Level Switcher + 5-Lesson Connected Story Chapters */}
+          <section className={styles.explore} aria-labelledby="explore-heading">
+            <div className={styles.worldBar}>
+              <div className={styles.sectionHeading}>
+                <h2 id="explore-heading" className={styles.exploreTitleEn}>
+                  Story Worlds
+                </h2>
+                <span className={styles.exploreTitleCn}>课程章节地图</span>
+              </div>
+
+              <div className={styles.regions} role="group" aria-label="选择学习区域">
+                {mapData.sections.map((s, index) => {
+                  const regionUnlocked = nodes.some(n => n.level === s.level && n.unlocked);
+                  return (
+                    <button
+                      key={s.level}
+                      type="button"
+                      className={`${styles.regionTab} ${region === s.level ? styles.regionActive : ''}`}
+                      onClick={() => setRegion(s.level)}
+                      aria-pressed={region === s.level}
+                    >
+                      <span className={styles.regionEmoji} aria-hidden="true">
+                        {regionIcons[index]}
+                      </span>
+                      <span className={styles.regionTabText}>
+                        <strong className={styles.regionTabEn}>L{s.level} · {s.region.name}</strong>
+                        <span className={styles.regionTabCn}>{s.region.nameCn}</span>
+                      </span>
+                      {!regionUnlocked && <LockKeyhole size={12} aria-label="未解锁" />}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
+
             <div className={styles.journey}>
               <div className={styles.regionHeading}>
                 <span className={styles.forestBadge} aria-hidden="true">
                   {regionIcons[region - 1]}
                 </span>
-                <div>
-                  <span className={styles.regionEyebrow}>
-                    LEVEL {region} · {section.region.name}
-                  </span>
-                  <h3>{section.region.nameCn}</h3>
-                  <p>{regionDescriptions[region - 1]}</p>
+                <div className={styles.regionTitles}>
+                  <h3 className={styles.regionNameEn}>
+                    Level {region} · {section.region.name}
+                  </h3>
+                  <span className={styles.regionNameCn}>{section.region.nameCn}</span>
                 </div>
                 <div className={styles.regionProgress}>
-                  <span>
-                    <strong>{completed}</strong> / {regionNodes.length} 已完成
+                  <span className={styles.progressLabel}>
+                    <strong>{completed}</strong>/{regionNodes.length} Done
                   </span>
                   <progress
                     value={completed}
@@ -282,50 +394,93 @@ export default function MapPage() {
                   />
                 </div>
               </div>
-              <ol className={styles.lessonList}>
-                {regionNodes.map((node, index) => (
-                  <li key={node.id}>
-                    <button
-                      data-testid={`map-node-${node.storyId || node.id}`}
-                      className={`${styles.lesson} ${activeNode?.id === node.id ? styles.currentLesson : ''} ${!node.unlocked ? styles.lockedLesson : ''}`}
-                      onClick={() => setSelected(node)}
-                      aria-label={`${node.titleCn}，${node.completed ? '已完成，可重温' : node.unlocked ? '可以开始' : '未解锁，查看条件'}`}
-                    >
-                      <span className={styles.lessonNumber}>
-                        {String(index + 1).padStart(2, '0')}
+
+              <div className={styles.chaptersContainer}>
+                {chapterGroups.map(group => (
+                  <div key={group.chapterNumber} className={styles.chapterGroup}>
+                    <div className={styles.chapterGroupHeader}>
+                      <div>
+                        <span className={styles.chapterEyebrow}>
+                          CHAPTER {group.chapterNumber} · 5 CONNECTED LESSONS
+                        </span>
+                        <h4 className={styles.chapterGroupTitleEn}>{group.titleEn}</h4>
+                        <span className={styles.chapterGroupTitleCn}>{group.titleCn}</span>
+                      </div>
+                      <span className={styles.upgradeHintPill}>
+                        🌟 Lesson {group.chapterNumber * 5} Story Upgrade
                       </span>
-                      <span className={styles.lessonEmoji} aria-hidden="true">
-                        {node.emoji || '📖'}
-                      </span>
-                      <span className={styles.lessonInfo}>
-                        <strong>{node.titleCn}</strong>
-                        <span lang="en">{node.title}</span>
-                      </span>
-                      <span className={styles.lessonType}>{typeLabels[node.type] || '冒险'}</span>
-                      <span className={styles.lessonStatus}>
-                        {node.completed ? (
-                          <Check size={20} />
-                        ) : node.unlocked ? (
-                          <span>
-                            开始 <ArrowRight size={16} />
-                          </span>
-                        ) : (
-                          <LockKeyhole size={17} />
-                        )}
-                      </span>
-                    </button>
-                  </li>
+                    </div>
+
+                    <ol className={styles.lessonList}>
+                      {group.lessons.map(({ node, indexInRegion, isStoryUpgrade, hookEn }) => (
+                        <li
+                          key={node.id}
+                          className={isStoryUpgrade ? styles.upgradeItemWrap : undefined}
+                        >
+                          <button
+                            type="button"
+                            data-testid={`map-node-${node.storyId || node.id}`}
+                            className={`${styles.lesson} ${activeNode?.id === node.id ? styles.currentLesson : ''} ${!node.unlocked ? styles.lockedLesson : ''} ${isStoryUpgrade ? styles.upgradeLesson : ''}`}
+                            onClick={() => handleLessonClick(node)}
+                            aria-label={`${node.titleCn}，${node.completed ? '已完成，可重温' : node.unlocked ? '可以开始' : '未解锁，查看条件'}`}
+                          >
+                            <span className={styles.lessonNumber}>
+                              {String(indexInRegion + 1).padStart(2, '0')}
+                            </span>
+                            <span className={styles.lessonEmoji} aria-hidden="true">
+                              {node.emoji || '📖'}
+                            </span>
+                            <span className={styles.lessonInfo}>
+                              {isStoryUpgrade && (
+                                <span className={styles.upgradeBadge}>
+                                  🌟 STORY UPGRADE · 故事升级
+                                </span>
+                              )}
+                              <strong className={styles.lessonTitleEn} lang="en">
+                                {node.title}
+                              </strong>
+                              <span className={styles.lessonTitleCn}>{node.titleCn}</span>
+                              {isStoryUpgrade && hookEn && (
+                                <span className={styles.lessonUpgradeHook}>{hookEn}</span>
+                              )}
+                            </span>
+
+                            <span className={styles.lessonStatus}>
+                              {node.completed ? (
+                                <span className={styles.statusAction}>
+                                  <Check size={16} />
+                                  <span className={styles.statusStack}>
+                                    <span className={styles.statusEn}>Replay</span>
+                                    <span className={styles.statusCn}>重温</span>
+                                  </span>
+                                </span>
+                              ) : node.unlocked ? (
+                                <span className={styles.statusActionPrimary}>
+                                  <span className={styles.statusStack}>
+                                    <span className={styles.statusEn}>Start</span>
+                                    <span className={styles.statusCn}>开始</span>
+                                  </span>
+                                  <ArrowRight size={15} />
+                                </span>
+                              ) : (
+                                <LockKeyhole size={16} />
+                              )}
+                            </span>
+                          </button>
+                        </li>
+                      ))}
+                    </ol>
+                  </div>
                 ))}
-              </ol>
-              <div className={styles.journeyNote}>
-                <Sprout size={16} /> 每完成一个关卡，就离新的世界更近一步。
               </div>
             </div>
           </section>
+
+          {/* Locked lesson prerequisite modal */}
           <Modal
             open={!!selected}
             onClose={() => setSelected(null)}
-            title={selected?.unlocked ? '准备开始冒险' : '下一站的惊喜'}
+            title={selected?.unlocked ? 'Ready to Start · 准备开始' : 'Locked Lesson · 尚未解锁'}
             size="sm"
           >
             {selected && (
@@ -334,18 +489,18 @@ export default function MapPage() {
                   {selected.emoji}
                 </span>
                 <span className={styles.overline}>
-                  LEVEL {selected.level} · {typeLabels[selected.type]}
+                  LEVEL {selected.level} · {typeLabelsEn[selected.type] || 'Story'} ({typeLabelsCn[selected.type] || '故事'})
                 </span>
-                <h2>{selected.titleCn}</h2>
-                <p lang="en">{selected.title}</p>
+                <h2 lang="en">{selected.title}</h2>
+                <p className={styles.previewSubCn}>{selected.titleCn}</p>
                 {selectedStory && (
                   <div className={styles.previewMeta}>
                     <span>
                       <BookOpen size={15} />
-                      {selectedStory.metadata.wordCount} 词
+                      {selectedStory.metadata.wordCount} words
                     </span>
                     <span>
-                      <Clock3 size={15} />约 {selectedStory.metadata.estimatedTime} 分钟
+                      <Clock3 size={15} />~{selectedStory.metadata.estimatedTime} min
                     </span>
                   </div>
                 )}
@@ -355,12 +510,12 @@ export default function MapPage() {
                     onClick={() => startNode(selected)}
                     rightIcon={<ArrowRight size={17} />}
                   >
-                    {selected.completed ? '重温故事' : '开始学习'}
+                    {selected.completed ? 'Replay · 重温故事' : 'Start Lesson · 开始学习'}
                   </Button>
                 ) : (
                   <>
                     <p className={styles.unlockHint}>
-                      先完成
+                      Finish previous lesson first · 先完成
                       {selected.prerequisites.length
                         ? `「${nodes.find(n => n.id === selected.prerequisites[0])?.titleCn || '前一个关卡'}」`
                         : '前一个关卡'}
@@ -369,13 +524,13 @@ export default function MapPage() {
                     <Button
                       fullWidth
                       onClick={() => {
+                        setSelected(null);
                         if (activeNode) {
-                          setRegion(activeNode.level);
-                          setSelected(activeNode);
+                          startNode(activeNode);
                         }
                       }}
                     >
-                      查看当前关卡
+                      Go to Current Lesson · 进入当前课程
                     </Button>
                   </>
                 )}

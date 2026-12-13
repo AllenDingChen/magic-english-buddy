@@ -4,7 +4,7 @@
 
 import { useEffect, useState, useCallback, useRef } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
-import type { QuizItem } from '@/db';
+import type { QuizItem, Story } from '@/db';
 import { QuizContainer, type QuizResultData } from '@/components/quiz';
 import { completeStoryQuiz, getLessonAccess } from '@/services/learningCompletionService';
 import {
@@ -14,6 +14,7 @@ import {
   type QuizDraftSnapshot,
 } from '@/services/quizDraftService';
 import { getLearningRevision } from '@/services/learningRevisionService';
+import { ttsService } from '@/services/ttsService';
 import { Modal } from '@/components/common/Modal';
 import { Loading } from '@/components/common';
 import { useAppStore } from '@/stores/useAppStore';
@@ -25,11 +26,13 @@ const QuizPage: React.FC = () => {
   const currentUserId = useAppStore(state => state.currentUserId);
 
   const [loading, setLoading] = useState(true);
+  const [loadedStory, setLoadedStory] = useState<Story | null>(null);
   const [questions, setQuestions] = useState<QuizItem[]>([]);
   const [isReview, setIsReview] = useState(false);
   const [storyRewardMagicPower, setStoryRewardMagicPower] = useState(0);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [exitConfirmationOpen, setExitConfirmationOpen] = useState(false);
+  const [storyModalOpen, setStoryModalOpen] = useState(false);
   const [initialDraft, setInitialDraft] = useState<LoadedQuizDraft | null>(null);
   const [attemptStartedAt, setAttemptStartedAt] = useState<number | null>(null);
   const [databaseRevision, setDatabaseRevision] = useState<string | null>(null);
@@ -70,11 +73,10 @@ const QuizPage: React.FC = () => {
         try {
           draft = await loadQuizDraft(currentUserId, storyId, story.quiz);
         } catch (error) {
-          // Draft storage is optional. A quota or IndexedDB failure must not
-          // block a child from starting a new quiz.
           console.error('Failed to load quiz draft:', error);
         }
         if (cancelled) return;
+        setLoadedStory(story);
         setQuestions(story.quiz);
         setInitialDraft(draft);
         setAttemptStartedAt(draft?.startedAt ?? Date.now());
@@ -99,7 +101,6 @@ const QuizPage: React.FC = () => {
     window.location.reload();
   }, []);
 
-  // 完成 Quiz：同一笔事务内保存记录、奖励和地图状态，失败时由结果页保留并重试。
   const handleComplete = useCallback(
     async (result: QuizResultData) => {
       if (saveInFlightRef.current) return;
@@ -150,7 +151,6 @@ const QuizPage: React.FC = () => {
     [attemptStartedAt, currentUserId, databaseRevision, questions, storyId]
   );
 
-  // 退出
   const handleExit = useCallback(() => setExitConfirmationOpen(true), []);
 
   if (loading) {
@@ -175,10 +175,10 @@ const QuizPage: React.FC = () => {
               className={styles.secondaryAction}
               onClick={() => navigate(`/reader/${storyId}`)}
             >
-              返回阅读
+              Back to Story · 返回阅读
             </button>
             <button className={styles.primaryAction} onClick={retryLoad}>
-              重新加载
+              Reload · 重新加载
             </button>
           </div>
         </div>
@@ -198,24 +198,85 @@ const QuizPage: React.FC = () => {
         onDraftChange={handleDraftChange}
         onComplete={handleComplete}
         onExit={handleExit}
+        onViewStory={loadedStory?.content?.length ? () => setStoryModalOpen(true) : undefined}
       />
+
+      {/* 课文正文随时回顾弹窗 */}
+      <Modal
+        open={storyModalOpen}
+        onClose={() => {
+          ttsService.stop('quiz');
+          setStoryModalOpen(false);
+        }}
+        title={loadedStory ? `${loadedStory.title} · 课文正文` : 'Story Text · 课文正文'}
+        size="md"
+      >
+        {loadedStory && (
+          <div className={styles.storyPassageModal} data-testid="quiz-story-passage">
+            <ul className={styles.passageList}>
+              {loadedStory.content.map((p, idx) => (
+                <li key={p.paragraphId} className={styles.passageItem}>
+                  <button
+                    type="button"
+                    className={styles.passageSpeakBtn}
+                    onClick={() => void ttsService.speak(p.text, { owner: 'quiz' }).catch(() => undefined)}
+                    aria-label={`Play line ${idx + 1}`}
+                  >
+                    ▶
+                  </button>
+                  <div className={styles.passageTexts}>
+                    <p className={styles.passageEn} lang="en">
+                      {p.text}
+                    </p>
+                    <p className={styles.passageCn}>{p.translation}</p>
+                  </div>
+                </li>
+              ))}
+            </ul>
+            <div className={styles.statusActions}>
+              <button
+                type="button"
+                className={styles.secondaryAction}
+                onClick={() => {
+                  ttsService.stop('quiz');
+                  setStoryModalOpen(false);
+                  navigate(`/reader/${storyId}`);
+                }}
+              >
+                Open Full Lesson · 打开完整课文页
+              </button>
+              <button
+                type="button"
+                className={styles.primaryAction}
+                onClick={() => {
+                  ttsService.stop('quiz');
+                  setStoryModalOpen(false);
+                }}
+              >
+                Back to Quiz · 继续答题
+              </button>
+            </div>
+          </div>
+        )}
+      </Modal>
+
       <Modal
         open={exitConfirmationOpen}
         onClose={() => setExitConfirmationOpen(false)}
-        title="要退出练习吗？"
+        title="Leave Quiz? · 要退出练习吗？"
         size="sm"
       >
-        <p>这次未完成的答题会保留，下次可以从当前进度继续。已经读过的故事记录也会保留。</p>
+        <p>这次未完成的答题会保留，下次可以从当前进度继续。</p>
         <div className={styles.statusActions}>
           <button
             className={styles.secondaryAction}
             autoFocus
             onClick={() => setExitConfirmationOpen(false)}
           >
-            继续练习
+            Keep Practicing · 继续练习
           </button>
           <button className={styles.dangerAction} onClick={() => navigate('/map')}>
-            退出练习
+            Exit · 退出练习
           </button>
         </div>
       </Modal>

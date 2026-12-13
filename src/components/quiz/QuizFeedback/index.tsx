@@ -42,7 +42,8 @@ export const QuizFeedback: React.FC<QuizFeedbackProps> = ({
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.2 }}
       >
-        {isCorrect ? '太棒了！' : '继续加油！'}
+        <span className={styles.titleEn}>{isCorrect ? 'Awesome!' : 'Nice Try!'}</span>
+        <span className={styles.titleCn}>{isCorrect ? '太棒了！' : '继续加油！'}</span>
       </motion.h2>
 
       {/* 描述 */}
@@ -52,7 +53,17 @@ export const QuizFeedback: React.FC<QuizFeedbackProps> = ({
         animate={{ y: 0, opacity: 1 }}
         transition={{ delay: 0.3 }}
       >
-        {isCorrect ? '你的魔力值 +3 ✨' : `正确答案是：${correctAnswer}`}
+        {isCorrect ? (
+          <>
+            <strong className={styles.descEn}>+3 Magic Power ✨</strong>
+            <span className={styles.descCn}>魔力值 +3</span>
+          </>
+        ) : (
+          <>
+            <strong className={styles.descEn}>Answer: {correctAnswer}</strong>
+            <span className={styles.descCn}>正确答案：{correctAnswer}</span>
+          </>
+        )}
       </motion.p>
 
       {/* 粒子效果 (仅正确时) */}
@@ -86,13 +97,15 @@ export const QuizFeedback: React.FC<QuizFeedbackProps> = ({
 
       {/* 点击继续 */}
       <motion.button
+        type="button"
         className={styles.continueBtn}
         onClick={onContinue}
         initial={{ opacity: 0 }}
         animate={{ opacity: 1 }}
-        transition={{ delay: 0.5 }}
+        transition={{ delay: 0.35 }}
       >
-        继续 →
+        <span className={styles.continueEn}>Continue →</span>
+        <span className={styles.continueCn}>继续</span>
       </motion.button>
     </motion.div>
   );

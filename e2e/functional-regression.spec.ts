@@ -180,13 +180,13 @@ test('bundled narration works without Web Speech, including per-line play, conti
     await page.reload();
   }
   await page.getByRole('button', { name: '开始第一个故事' }).click();
+  // Lesson auto-plays immediately on open without needing an extra click
+  await expect(page.getByRole('button', { name: /暂停$/ })).toBeVisible();
   await page.getByRole('button', { name: '全文循环', exact: true }).click();
   await expect(page.getByRole('button', { name: '全文循环', exact: true })).toHaveAttribute(
     'aria-pressed',
     'true'
   );
-  await page.getByRole('button', { name: /播放$/ }).click();
-  await expect(page.getByRole('button', { name: /暂停$/ })).toBeVisible();
   await page.getByRole('button', { name: /暂停$/ }).click();
   await expect(page.getByRole('button', { name: /继续$/ })).toBeVisible();
   await page.getByRole('button', { name: /继续$/ }).click();
@@ -200,4 +200,64 @@ test('bundled narration works without Web Speech, including per-line play, conti
   await expect(page.getByRole('button', { name: '正在播放发音' })).toBeVisible();
   await expect(page.getByText(/播放没有开始|示范暂时不可用/)).toHaveCount(0);
   await context.setOffline(false);
+});
+
+test('challenge lessons like 听力达人 open their passage first, quiz has no giant 听题目 button, and 5-lesson story upgrades render vivid guides', async ({
+  page,
+}) => {
+  await start(page);
+  await expect(page.getByTestId('current-lesson-spotlight')).toBeInViewport();
+
+  // Unlock l1_b01 (Lesson 5 Story Upgrade) and l1_c04 (听力达人) to verify both flows end-to-end
+  await page.evaluate(async () => {
+    const request = indexedDB.open('MagicEnglishBuddy');
+    const database = await new Promise<IDBDatabase>(resolve => {
+      request.onsuccess = () => resolve(request.result);
+    });
+    await new Promise<void>((resolve, reject) => {
+      const tx = database.transaction(['mapNodes', 'userProgress'], 'readwrite');
+      const nodesReq = tx.objectStore('mapNodes').getAll();
+      nodesReq.onsuccess = () => {
+        const targetIds = nodesReq.result
+          .filter((n: { storyId?: string }) => n.storyId === 'l1_b01' || n.storyId === 'l1_c04')
+          .map((n: { id: string }) => n.id);
+        const cursor = tx.objectStore('userProgress').openCursor();
+        cursor.onsuccess = () => {
+          const row = cursor.result;
+          if (!row) return;
+          row.update({
+            ...row.value,
+            unlockedNodes: [...new Set([...row.value.unlockedNodes, ...targetIds])],
+          });
+          row.continue();
+        };
+      };
+      tx.oncomplete = () => resolve();
+      tx.onerror = () => reject(tx.error);
+    });
+    database.close();
+  });
+  await page.reload();
+
+  // Clicking 听力达人 on MapPage MUST open /reader/l1_c04 with full passage (正文) first
+  await page.getByRole('button', { name: '听力达人，可以开始' }).click();
+  await expect(page).toHaveURL(/\/reader\/l1_c04$/);
+  await expect(page.getByRole('heading', { name: 'Listening Pro' })).toBeVisible();
+  await expect(page.getByTestId('scene-illustration-l1_c04_l1_c04_p1')).toBeVisible();
+  await expect(page.locator('#story-content')).toContainText('Lily');
+
+  // Proceeding to quiz: no giant "听题目" button, and "查看课文正文" modal works anytime
+  await page.getByRole('button', { name: /读完了，去练一练/ }).click();
+  await expect(page).toHaveURL(/\/quiz\/l1_c04$/);
+  await expect(page.getByRole('button', { name: /听题目/ })).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Replay question' })).toBeVisible();
+  await page.getByRole('button', { name: '查看课文正文' }).click();
+  await expect(page.getByTestId('quiz-story-passage')).toContainText('She is five years old.');
+  await page.getByRole('button', { name: /继续答题/ }).click();
+
+  // Lesson 5 Story Upgrade (Sunny Garden Picnic) connects Lessons 1–4 with bespoke illustrations
+  await page.goto(`${root}/reader/l1_b01`);
+  await expect(page.getByRole('heading', { name: 'Sunny Garden Picnic' })).toBeVisible();
+  await expect(page.getByTestId('chapter-story-banner')).toContainText('STORY UPGRADE');
+  await expect(page.getByTestId('scene-illustration-l1_b01_p1')).toBeVisible();
 });

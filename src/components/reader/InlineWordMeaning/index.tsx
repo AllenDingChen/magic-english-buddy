@@ -83,7 +83,9 @@ export const InlineWordMeaning: React.FC<InlineWordMeaningProps> = ({
             <strong className={styles.wordText}>{meaning.cleanWord}</strong>
             {meaning.phonetic && <span className={styles.phonetic}>{meaning.phonetic}</span>}
             {meaning.phraseEn && (
-              <span className={styles.phraseChip}>搭配：{meaning.phraseEn}</span>
+              <span className={styles.phraseChip}>
+                <span className={styles.phraseLead}>Phrase:</span> {meaning.phraseEn}
+              </span>
             )}
           </div>
         </div>
@@ -96,7 +98,10 @@ export const InlineWordMeaning: React.FC<InlineWordMeaningProps> = ({
             aria-label={isReplaying ? '正在播放发音' : `播放 ${pronounceLabel} 的发音`}
           >
             <span aria-hidden="true">{isReplaying ? '🔊' : '🔈'}</span>
-            <span>读音</span>
+            <span className={styles.btnTextStack}>
+              <span className={styles.btnTextEn}>Listen</span>
+              <span className={styles.btnTextCn}>读音</span>
+            </span>
           </button>
 
           {onAddToWordbook && (
@@ -106,7 +111,15 @@ export const InlineWordMeaning: React.FC<InlineWordMeaningProps> = ({
               onClick={() => void handleSave()}
               disabled={isSaving || isSaved}
             >
-              {isSaved ? '✓ 已加入生词本' : isSaving ? '保存中…' : '⭐ 加入生词本'}
+              <span aria-hidden="true">{isSaved ? '✓' : '⭐'}</span>
+              <span className={styles.btnTextStack}>
+                <span className={styles.btnTextEn}>
+                  {isSaved ? 'Saved' : isSaving ? 'Saving…' : 'Save Word'}
+                </span>
+                <span className={styles.btnTextCn}>
+                  {isSaved ? '已加入生词本' : isSaving ? '保存中…' : '加入生词本'}
+                </span>
+              </span>
             </button>
           )}
 
@@ -115,7 +128,7 @@ export const InlineWordMeaning: React.FC<InlineWordMeaningProps> = ({
             className={styles.closeBtn}
             onClick={onClose}
             aria-label="关闭"
-            title="收起释义"
+            title="Close · 收起释义"
           >
             ✕
           </button>
@@ -124,7 +137,7 @@ export const InlineWordMeaning: React.FC<InlineWordMeaningProps> = ({
 
       <div className={styles.body}>
         <p className={styles.englishExplain}>
-          <span className={styles.badgeEn}>EN</span>
+          <span className={styles.badgeEn}>MEANING</span>
           <span>{meaning.contextEn}</span>
         </p>
 

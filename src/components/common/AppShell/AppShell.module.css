@@ -53,14 +53,28 @@
 }
 .navLink {
   display: flex;
-  gap: 13px;
+  gap: 12px;
   align-items: center;
-  padding: 15px 16px;
+  padding: 12px 15px;
   min-height: 52px;
   border-radius: 15px;
   color: var(--ink-muted);
-  font-weight: 650;
-  font-size: 14px;
+}
+.navLabelStack {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  line-height: 1.12;
+}
+.navLabelEn {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: currentColor;
+}
+.navLabelCn {
+  font-size: 10.5px;
+  font-weight: 500;
+  opacity: 0.78;
 }
 .navLink:hover {
   background: var(--surface-soft);
@@ -72,22 +86,23 @@
 }
 .sidebarNote {
   margin-top: auto;
-  padding: 22px 15px;
+  padding: 18px 15px;
   border-radius: 18px;
   background: var(--surface-soft);
 }
 .sidebarNote svg {
   color: var(--color-primary);
-  margin-bottom: 12px;
+  margin-bottom: 10px;
 }
 .sidebarNote strong {
-  font-size: 13px;
+  font-size: 13.5px;
+  font-weight: 800;
 }
 .sidebarNote p {
-  margin: 10px 0 20px;
-  font-size: 12px;
+  margin: 8px 0 14px;
+  font-size: 11px;
   color: var(--ink-muted);
-  line-height: 1.9;
+  line-height: 1.6;
 }
 .sidebarNote > span {
   font-size: 8px;
@@ -95,7 +110,7 @@
   color: var(--ink-muted);
 }
 .sidebarFooter {
-  margin-top: 24px;
+  margin-top: 20px;
   font-size: 10px;
   color: var(--ink-muted);
   display: flex;
@@ -113,31 +128,40 @@
   max-width: 1560px;
 }
 .header {
-  padding: 37px 44px 28px;
+  padding: 22px 40px 16px;
   display: flex;
   justify-content: space-between;
   align-items: center;
-  gap: 16px;
+  gap: 14px;
+}
+.headerText {
+  min-width: 0;
 }
 .eyebrow {
-  color: var(--ink-muted);
-  letter-spacing: 2px;
-  font-size: 10px;
-  font-weight: 650;
+  display: block;
+  color: var(--ink);
+  font-family: var(--font-display);
+  font-size: 22px;
+  font-weight: 800;
+  letter-spacing: -0.02em;
+  line-height: 1.15;
 }
 .header h1 {
-  font-size: 27px;
-  letter-spacing: -0.7px;
-  margin-top: 9px;
+  font-size: 13.5px;
+  font-weight: 650;
+  color: var(--ink-muted);
+  letter-spacing: 0;
+  margin: 2px 0 0;
 }
 .header p {
-  margin: 8px 0 0;
-  font-size: 13px;
+  margin: 2px 0 0;
+  font-size: 11px;
   color: var(--ink-muted);
+  opacity: 0.86;
 }
 .profile {
-  width: 45px;
-  height: 45px;
+  width: 42px;
+  height: 42px;
   border-radius: 50%;
   border: 1px solid var(--line);
   display: grid;
@@ -147,18 +171,18 @@
   flex-shrink: 0;
 }
 .content {
-  padding: 0 44px 44px;
+  padding: 0 40px 40px;
   outline: none;
 }
 .offline {
-  margin: 0 44px 20px;
-  padding: 12px 16px;
+  margin: 0 40px 14px;
+  padding: 10px 14px;
   border-radius: 12px;
   background: var(--surface-soft);
   display: flex;
   gap: 9px;
   align-items: center;
-  font-size: 13px;
+  font-size: 12px;
 }
 .skip {
   position: fixed;
@@ -186,7 +210,7 @@
     margin-left: 204px;
   }
   .header {
-    padding: 30px 28px 24px;
+    padding: 20px 28px 14px;
   }
   .content {
     padding: 0 28px 32px;
@@ -197,7 +221,7 @@
     position: fixed;
     inset: auto 0 0;
     width: auto;
-    padding: 8px max(16px, env(safe-area-inset-right)) calc(8px + env(safe-area-inset-bottom));
+    padding: 6px max(12px, env(safe-area-inset-right)) calc(6px + env(safe-area-inset-bottom));
     border: 0;
     border-top: 1px solid var(--line);
   }
@@ -214,48 +238,41 @@
   .navLink {
     justify-content: center;
     flex-direction: column;
-    gap: 4px;
-    padding: 7px 4px;
-    font-size: 11px;
+    gap: 3px;
+    padding: 6px 4px;
     min-height: 54px;
     border-radius: 12px;
   }
+  .navLabelStack {
+    align-items: center;
+  }
+  .navLabelEn {
+    font-size: 12.5px;
+  }
+  .navLabelCn {
+    font-size: 9.5px;
+  }
   .workspace {
     margin: 0;
-    padding-bottom: calc(82px + env(safe-area-inset-bottom));
+    padding-bottom: calc(76px + env(safe-area-inset-bottom));
   }
   .header {
-    padding: calc(24px + env(safe-area-inset-top)) 20px 23px;
-  }
-  .header h1 {
-    font-size: 25px;
-  }
-  .header p {
-    font-size: 12px;
-    line-height: 1.7;
-  }
-  .content {
-    padding: 0 20px 24px;
-  }
-  .offline {
-    margin-inline: 20px;
-  }
-}
-@media (max-width: 1024px) {
-  .header {
-    padding: calc(20px + env(safe-area-inset-top)) 20px 20px;
-  }
-  .header p {
-    font-size: 14px;
-  }
-  .navLink {
-    font-size: 13px;
-    min-height: 58px;
+    padding: calc(12px + env(safe-area-inset-top)) 16px 10px;
   }
   .eyebrow {
-    display: none;
+    font-size: 19px;
   }
   .header h1 {
-    margin-top: 0;
+    font-size: 12px;
+  }
+  .header p {
+    font-size: 10.5px;
+    line-height: 1.35;
+  }
+  .content {
+    padding: 0 16px 20px;
+  }
+  .offline {
+    margin-inline: 16px;
   }
 }

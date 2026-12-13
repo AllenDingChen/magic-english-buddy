@@ -1,64 +1,19 @@
 /**
  * Vivid picture-book visual guides, 7-year-old Easy English explanations,
- * and exact in-sentence word meanings for the early L1 lessons (l1_001 - l1_006).
+ * and exact in-sentence word meanings for Chapters 1 & 2 (Lessons 1–10: l1_001..l1_008, l1_b01, l1_b02).
  */
 
-export type LessonSceneId =
-  | 'l1_001_p1'
-  | 'l1_001_p2'
-  | 'l1_001_p3'
-  | 'l1_001_p4'
-  | 'l1_002_p1'
-  | 'l1_002_p2'
-  | 'l1_002_p3'
-  | 'l1_002_p4'
-  | 'l1_003_p1'
-  | 'l1_003_p2'
-  | 'l1_003_p3'
-  | 'l1_003_p4'
-  | 'l1_004_p1'
-  | 'l1_004_p2'
-  | 'l1_004_p3'
-  | 'l1_004_p4'
-  | 'l1_005_p1'
-  | 'l1_005_p2'
-  | 'l1_005_p3'
-  | 'l1_005_p4'
-  | 'l1_006_p1'
-  | 'l1_006_p2'
-  | 'l1_006_p3'
-  | 'l1_006_p4';
-
-export interface VisualCueChip {
-  icon: string;
-  term: string;
-  meaningEn: string;
-}
-
-export interface WordContextGuide {
-  emoji: string;
-  /** Optional multi-word expression in this sentence that this word belongs to. */
-  phraseEn?: string;
-  /** Simple, concrete English explanation tailored for a 7-year-old. */
-  contextEn: string;
-  /** Concise, child-friendly meaning in this specific sentence. */
-  contextCn: string;
-  /** Gentle one-line tip helping a child picture or connect the word in context. */
-  kidTipCn?: string;
-}
-
-export interface ParagraphVisualGuide {
-  paragraphId: LessonSceneId;
-  sceneId: LessonSceneId;
-  /** Short English label shown directly with the illustration. */
-  sceneCaptionEn: string;
-  /** Kid-friendly simple English explanation of the whole line. */
-  easyEnglish: string;
-  /** Visual equation chips pairing key words with simple pictures & English. */
-  visualCues: VisualCueChip[];
-  /** Per-word contextual guides keyed by 0-based word index in the paragraph. */
-  wordsByIndex: Record<number, WordContextGuide>;
-}
+import type { ParagraphVisualGuide } from './types';
+export type {
+  BespokeLessonSceneId,
+  LessonSceneId,
+  ParagraphVisualGuide,
+  SceneActor,
+  SceneBackdrop,
+  StorySceneSpec,
+  VisualCueChip,
+  WordContextGuide,
+} from './types';
 
 export const earlyLessonParagraphGuides: Record<string, ParagraphVisualGuide> = {
   // ==================== Lesson 1: The Magic Apple ====================
@@ -1168,6 +1123,398 @@ export const earlyLessonParagraphGuides: Record<string, ParagraphVisualGuide> = 
         contextCn: '水果（总称）',
         kidTipCn: '刚刚数的苹果、橙子、香蕉、葡萄、草莓，它们统统都叫 fruit（水果）！',
       },
+    },
+  },
+
+  // ==================== Lesson 5 (🌟 Story Upgrade): Sunny Garden Picnic ====================
+  l1_b01_p1: {
+    paragraphId: 'l1_b01_p1',
+    sceneId: 'l1_b01_p1',
+    sceneCaptionEn: 'Chapter 1 Story! Blue sky + yellow sun → my family goes outside',
+    easyEnglish: 'Look! The blue sky and yellow sun from Lesson 3 are shining, so my family goes outside together!',
+    visualCues: [
+      { icon: '🌤️', term: 'blue sky & yellow sun', meaningEn: 'bright sunny day above us' },
+      { icon: '👨‍👩‍👧', term: 'my family goes out', meaningEn: 'Mom, Dad, and I step outside' },
+    ],
+    wordsByIndex: {
+      0: {
+        emoji: '⬇️',
+        contextEn: 'Right below the sky and sun above our heads!',
+        contextCn: '在……下面',
+        kidTipCn: '蓝天和太阳在头顶上方，我们就在它们“下面”（under）。',
+      },
+      2: { emoji: '🔵', contextEn: 'Bright sky color on a sunny day!', contextCn: '蓝色的' },
+      3: { emoji: '☁️', contextEn: 'The big open sky high above us!', contextCn: '天空' },
+      5: { emoji: '🟡', contextEn: 'Warm golden color of sunshine!', contextCn: '黄色的' },
+      6: { emoji: '☀️', contextEn: 'The bright sun shining in the sky!', contextCn: '太阳' },
+      8: { emoji: '👨‍👩‍👧', contextEn: 'Mom, Dad, and me all together!', contextCn: '家人、一家人' },
+      9: {
+        emoji: '🚶',
+        phraseEn: 'goes out',
+        contextEn: '"Goes out" means leaves the house to play outside!',
+        contextCn: '出门（和 out 连用）',
+        kidTipCn: 'goes out 连在一起就是“走出家门去外面玩”！',
+      },
+      10: {
+        emoji: '🚪',
+        phraseEn: 'goes out',
+        contextEn: 'Outside in the fresh air and sunshine!',
+        contextCn: '出去、到外面',
+      },
+    },
+  },
+  l1_b01_p2: {
+    paragraphId: 'l1_b01_p2',
+    sceneId: 'l1_b01_p2',
+    sceneCaptionEn: 'Kind Mom + strong Dad + white cat walking on the green grass',
+    easyEnglish: 'Gentle Mom, strong Dad, and my fluffy white cat all walk together on the soft green grass!',
+    visualCues: [
+      { icon: '💕', term: 'Kind Mom & strong Dad', meaningEn: 'my loving parents' },
+      { icon: '🐱', term: 'white cat', meaningEn: 'our pet from Lesson 2' },
+      { icon: '🌱', term: 'walk on green grass', meaningEn: 'step on the green lawn' },
+    ],
+    wordsByIndex: {
+      0: { emoji: '💕', contextEn: 'Sweet, gentle, and caring!', contextCn: '温柔善良的' },
+      1: { emoji: '👩', contextEn: 'My loving mother!', contextCn: '妈妈' },
+      2: { emoji: '💪', contextEn: 'Big and full of power to carry the picnic basket!', contextCn: '强壮的' },
+      3: { emoji: '👨', contextEn: 'My strong father!', contextCn: '爸爸' },
+      6: { emoji: '⬜', contextEn: 'Snowy white color like a cloud!', contextCn: '白色的' },
+      7: { emoji: '🐱', contextEn: 'My soft little pet cat from Lesson 2!', contextCn: '小猫' },
+      8: {
+        emoji: '👣',
+        phraseEn: 'walk on',
+        contextEn: 'Move step by step with our feet on the grass!',
+        contextCn: '走、散步',
+      },
+      9: {
+        emoji: '🌱',
+        phraseEn: 'on the green grass',
+        contextEn: 'Right on top of the soft green grass!',
+        contextCn: '在……上面',
+      },
+      11: { emoji: '🟢', contextEn: 'Fresh leaf-and-grass color!', contextCn: '绿色的' },
+      12: { emoji: '🌿', contextEn: 'Soft green lawn covering the ground!', contextCn: '草地' },
+    },
+  },
+  l1_b01_p3: {
+    paragraphId: 'l1_b01_p3',
+    sceneId: 'l1_b01_p3',
+    sceneCaptionEn: 'White cat rolls a ball → meets the little rabbit!',
+    easyEnglish: 'My little cat rolls its favorite ball — and look who is there! The little rabbit from Lesson 1!',
+    visualCues: [
+      { icon: '⚽', term: 'plays with a ball', meaningEn: 'rolls & bats the ball' },
+      { icon: '👀', term: 'sees a little rabbit', meaningEn: 'spots our rabbit friend!' },
+    ],
+    wordsByIndex: {
+      1: { emoji: '🐾', contextEn: 'Small and cute!', contextCn: '小小的' },
+      2: { emoji: '🐱', contextEn: 'My playful white kitten!', contextCn: '小猫' },
+      3: {
+        emoji: '⚽',
+        phraseEn: 'plays with a ball',
+        contextEn: 'Has fun batting and rolling the ball!',
+        contextCn: '玩耍',
+      },
+      6: { emoji: '⚽', contextEn: 'A round bouncy toy ball!', contextCn: '球' },
+      8: {
+        emoji: '👀',
+        contextEn: 'Looks with its eyes and spots a new friend!',
+        contextCn: '看见',
+      },
+      10: { emoji: '🤏', contextEn: 'Small, fluffy, and adorable!', contextCn: '小小的' },
+      11: { emoji: '🐰', contextEn: 'The long-eared bunny from Lesson 1!', contextCn: '小兔子' },
+    },
+  },
+  l1_b01_p4: {
+    paragraphId: 'l1_b01_p4',
+    sceneId: 'l1_b01_p4',
+    sceneCaptionEn: 'The rabbit holds the big, shiny red apple!',
+    easyEnglish: 'Remember the magic apple from Lesson 1? The little rabbit is holding that big, bright red apple!',
+    visualCues: [
+      { icon: '🐰', term: 'The rabbit has', meaningEn: 'bunny holds in its paws' },
+      { icon: '🍎✨', term: 'big, shiny red apple', meaningEn: 'large, sparkling & red!' },
+    ],
+    wordsByIndex: {
+      1: { emoji: '🐰', contextEn: 'Our friendly bunny on the grass!', contextCn: '小兔子' },
+      2: {
+        emoji: '🤲',
+        contextEn: 'Holds and owns right now ("the rabbit has" = bunny holds)!',
+        contextCn: '有、拿着',
+        kidTipCn: 'I have 用 have，单只小兔子（the rabbit）后面就变身成 has 啦！',
+      },
+      4: { emoji: '🐘', contextEn: 'Large in size — plenty to share!', contextCn: '大大的' },
+      5: { emoji: '✨', contextEn: 'Sparkling brightly in the yellow sunshine!', contextCn: '闪闪发亮的' },
+      6: { emoji: '🔴', contextEn: 'Bright apple-red color!', contextCn: '红色的' },
+      7: { emoji: '🍎', contextEn: 'The magic red apple from Lesson 1!', contextCn: '苹果' },
+    },
+  },
+  l1_b01_p5: {
+    paragraphId: 'l1_b01_p5',
+    sceneId: 'l1_b01_p5',
+    sceneCaptionEn: 'Picnic party! Sharing the sweet apple together — everyone is happy!',
+    easyEnglish: 'Hooray! Family, cat, and rabbit share the sweet apple together — every single friend has a big smile!',
+    visualCues: [
+      { icon: '🤝🍎', term: 'share ... together', meaningEn: 'each friend gets a piece!' },
+      { icon: '🥳', term: 'Everyone is very happy', meaningEn: 'all smiling together!' },
+    ],
+    wordsByIndex: {
+      0: { emoji: '👨‍👩‍👧', contextEn: 'Mom, Dad, me, cat, and rabbit all together!', contextCn: '我们大家' },
+      1: {
+        emoji: '🤝',
+        phraseEn: 'share ... together',
+        contextEn: 'Give a yummy piece to each friend so nobody is left out!',
+        contextCn: '分享',
+      },
+      3: { emoji: '😋', contextEn: 'Tastes sugary, juicy, and delicious!', contextCn: '甜甜的' },
+      4: { emoji: '🍎', contextEn: 'The big red apple sliced for picnic time!', contextCn: '苹果' },
+      5: { emoji: '🤗', contextEn: 'All side by side as one big group of friends!', contextCn: '一起' },
+      6: { emoji: '🥳', contextEn: 'Every person and animal friend at our picnic!', contextCn: '大家、每个人' },
+      8: { emoji: '🌟', contextEn: 'Super, extra much!', contextCn: '非常' },
+      9: { emoji: '😊', contextEn: 'Smiling and full of joy!', contextCn: '开心的' },
+    },
+  },
+
+  // ==================== Lesson 8: The Dog ====================
+  l1_007_p1: {
+    paragraphId: 'l1_007_p1',
+    sceneId: 'l1_007_p1',
+    sceneCaptionEn: 'Look ahead! I see 1 friendly puppy dog',
+    easyEnglish: 'Use your eyes — look! Right over there is one friendly dog wagging its tail.',
+    visualCues: [
+      { icon: '👀', term: 'I see', meaningEn: 'look with my eyes' },
+      { icon: '🐶', term: 'a dog', meaningEn: '1 friendly puppy' },
+    ],
+    wordsByIndex: {
+      0: { emoji: '🙋', contextEn: 'Me, telling you what I spot!', contextCn: '我' },
+      1: { emoji: '👀', contextEn: 'Spot with my eyes!', contextCn: '看见' },
+      2: { emoji: '1️⃣', contextEn: 'One dog!', contextCn: '一只' },
+      3: { emoji: '🐶', contextEn: 'A friendly pup with floppy ears and a wagging tail!', contextCn: '小狗' },
+    },
+  },
+  l1_007_p2: {
+    paragraphId: 'l1_007_p2',
+    sceneId: 'l1_007_p2',
+    sceneCaptionEn: 'Brown coat + big size (compare with tiny mouse!)',
+    easyEnglish: 'What does the dog look like? Its fur is chocolate-brown, and its body is big!',
+    visualCues: [
+      { icon: '🟫', term: 'brown', meaningEn: 'chocolate / wood color' },
+      { icon: '🐕', term: 'big', meaningEn: 'large size!' },
+    ],
+    wordsByIndex: {
+      1: { emoji: '🐶', contextEn: 'The dog we just spotted!', contextCn: '这只狗' },
+      3: { emoji: '🟫', contextEn: 'Warm color like chocolate or tree bark!', contextCn: '棕色的' },
+      5: { emoji: '🐘', contextEn: 'Large and tall — much bigger than a little kitten!', contextCn: '大大的' },
+    },
+  },
+  l1_007_p3: {
+    paragraphId: 'l1_007_p3',
+    sceneId: 'l1_007_p3',
+    sceneCaptionEn: 'Zoom! The brown dog runs super fast!',
+    easyEnglish: 'Zoom! Watch the dog move its legs quickly across the grass — it runs super fast!',
+    visualCues: [
+      { icon: '🐾', term: 'can run', meaningEn: 'is able to race on 4 legs' },
+      { icon: '💨', term: 'fast', meaningEn: 'super quick speed!' },
+    ],
+    wordsByIndex: {
+      2: { emoji: '💪', contextEn: 'Is able to do it easily!', contextCn: '能够、会' },
+      3: { emoji: '🏃', contextEn: 'Move legs quickly like racing!', contextCn: '奔跑' },
+      4: { emoji: '💨', contextEn: 'At high speed — zoom, like the wind!', contextCn: '快地、飞快' },
+    },
+  },
+  l1_007_p4: {
+    paragraphId: 'l1_007_p4',
+    sceneId: 'l1_007_p4',
+    sceneCaptionEn: 'Speech bubble: "Woof! Woof!" says the happy dog',
+    easyEnglish: 'How does an English dog say hello? It barks: "Woof, woof!"',
+    visualCues: [
+      { icon: '💬', term: 'says', meaningEn: 'makes a sound' },
+      { icon: '🐶🔊', term: 'woof woof', meaningEn: 'dog bark in English!' },
+    ],
+    wordsByIndex: {
+      2: { emoji: '💬', contextEn: 'Speaks or makes an animal sound!', contextCn: '叫着说、发出声音' },
+      3: {
+        emoji: '🔊',
+        phraseEn: 'woof woof',
+        contextEn: 'The fun barking sound a dog makes in English!',
+        contextCn: '汪（小狗叫声）',
+        kidTipCn: '中文里小狗“汪汪”叫，英语里小狗就是“woof woof”叫哦！',
+      },
+      4: {
+        emoji: '🔊',
+        phraseEn: 'woof woof',
+        contextEn: 'Second happy bark — "Woof, woof!"',
+        contextCn: '汪！',
+      },
+    },
+  },
+
+  // ==================== Lesson 9: The Park ====================
+  l1_008_p1: {
+    paragraphId: 'l1_008_p1',
+    sceneId: 'l1_008_p1',
+    sceneCaptionEn: 'Walking through the park gate onto the sunny path',
+    easyEnglish: 'Let us walk into the park — an outdoor place with grass, trees, and paths to play!',
+    visualCues: [
+      { icon: '🚶', term: 'go to', meaningEn: 'walk toward a place' },
+      { icon: '🏞️', term: 'the park', meaningEn: 'green outdoor playground' },
+    ],
+    wordsByIndex: {
+      1: { emoji: '🚶', phraseEn: 'go to', contextEn: 'Walk or travel to a fun place!', contextCn: '去' },
+      2: { emoji: '➡️', phraseEn: 'go to', contextEn: 'Points to where we are heading!', contextCn: '到、往' },
+      4: { emoji: '🏞️', contextEn: 'A big green outdoor garden where kids walk and play!', contextCn: '公园' },
+    },
+  },
+  l1_008_p2: {
+    paragraphId: 'l1_008_p2',
+    sceneId: 'l1_008_p2',
+    sceneCaptionEn: 'Pink, yellow, and purple flowers — so pretty!',
+    easyEnglish: 'Look down by the path: colorful flowers are blooming, and they look so lovely and pretty!',
+    visualCues: [
+      { icon: '🌸', term: 'flowers', meaningEn: 'colorful blooms' },
+      { icon: '✨', term: 'They are pretty', meaningEn: 'flowers look lovely!' },
+    ],
+    wordsByIndex: {
+      2: { emoji: '🌸', contextEn: 'Colorful blossoms growing on green stems!', contextCn: '花朵（复数）' },
+      3: {
+        emoji: '👉',
+        contextEn: 'Points back to the flowers ("They" = those flowers)!',
+        contextCn: '它们（指花朵）',
+        kidTipCn: '这里的 They 指的就是前面刚刚看到的那些漂亮花朵（flowers）！',
+      },
+      5: { emoji: '💖', contextEn: 'Lovely and nice to look at!', contextCn: '漂亮的' },
+    },
+  },
+  l1_008_p3: {
+    paragraphId: 'l1_008_p3',
+    sceneId: 'l1_008_p3',
+    sceneCaptionEn: 'Look up high! Big green park trees are very tall',
+    easyEnglish: 'Now look way up high! The green trees reach toward the sky — they are very tall!',
+    visualCues: [
+      { icon: '🌳', term: 'trees', meaningEn: 'big plants with trunks & leaves' },
+      { icon: '📏⬆️', term: 'tall', meaningEn: 'reaches high up!' },
+    ],
+    wordsByIndex: {
+      2: { emoji: '🌳', contextEn: 'Big green plants with brown wooden trunks and shady leaves!', contextCn: '树木（复数）' },
+      3: { emoji: '👉', contextEn: 'Points back to the trees ("They" = the trees)!', contextCn: '它们（指大树）' },
+      5: { emoji: '📏', contextEn: 'Reaching high up into the sky!', contextCn: '高高的' },
+    },
+  },
+  l1_008_p4: {
+    paragraphId: 'l1_008_p4',
+    sceneId: 'l1_008_p4',
+    sceneCaptionEn: 'Happy kid cheering among pretty flowers and tall trees!',
+    easyEnglish: 'With pretty flowers and shady tall trees all around, the park is my favorite place!',
+    visualCues: [{ icon: '💚🏞️', term: 'love the park', meaningEn: 'so happy playing here!' }],
+    wordsByIndex: {
+      1: { emoji: '❤️', contextEn: 'Really enjoy being in this happy place!', contextCn: '喜爱' },
+      3: { emoji: '🏞️', contextEn: 'Our sunny park full of flowers and tall trees!', contextCn: '公园' },
+    },
+  },
+
+  // ==================== Lesson 10 (🌟 Story Upgrade): Fun Day at the Park ====================
+  l1_b02_p1: {
+    paragraphId: 'l1_b02_p1',
+    sceneId: 'l1_b02_p1',
+    sceneCaptionEn: 'Chapter 2 Story! Morning sun → yummy breakfast → off to school',
+    easyEnglish: 'Our big day starts just like Lesson 6: eat a yummy morning breakfast, then head to school!',
+    visualCues: [
+      { icon: '🌅', term: 'Good morning', meaningEn: 'happy morning greeting' },
+      { icon: '🍳', term: 'eat breakfast', meaningEn: 'morning meal' },
+      { icon: '🏫', term: 'go to school', meaningEn: 'off to class!' },
+    ],
+    wordsByIndex: {
+      0: { emoji: '☀️', phraseEn: 'Good morning', contextEn: 'Happy greeting when the sun comes up!', contextCn: '早安、好' },
+      1: { emoji: '🌅', phraseEn: 'Good morning', contextEn: 'Early part of the day!', contextCn: '早上' },
+      3: { emoji: '🍽️', contextEn: 'Put yummy food in my mouth and chew!', contextCn: '吃' },
+      4: { emoji: '🍳', contextEn: 'First meal in the morning!', contextCn: '早餐' },
+      8: { emoji: '🏫', contextEn: 'Place where we learn and meet classmates!', contextCn: '学校' },
+    },
+  },
+  l1_b02_p2: {
+    paragraphId: 'l1_b02_p2',
+    sceneId: 'l1_b02_p2',
+    sceneCaptionEn: 'School bell rings! Carry a basket of fruit to the park',
+    easyEnglish: 'School is finished! Now I carry a basket of sweet fruit from Lesson 7 to the park!',
+    visualCues: [
+      { icon: '🔔', term: 'After school', meaningEn: 'when classes finish' },
+      { icon: '🧺🍎', term: 'bring fruit', meaningEn: 'carry fruit with me' },
+      { icon: '🏞️', term: 'to the park', meaningEn: 'into the green park' },
+    ],
+    wordsByIndex: {
+      0: {
+        emoji: '🕒',
+        phraseEn: 'After school',
+        contextEn: '"After school" means when classes are done for the day!',
+        contextCn: '在……之后（放学后）',
+        kidTipCn: 'After school 合起来就是小朋友最开心的“放学后”！',
+      },
+      1: { emoji: '🏫', phraseEn: 'After school', contextEn: 'School day finished!', contextCn: '学校、上学' },
+      3: { emoji: '🧺', contextEn: 'Carry something with me as I go!', contextCn: '带来、带着' },
+      4: { emoji: '🍎', contextEn: 'Yummy apples, oranges, and bananas in my basket!', contextCn: '水果' },
+      7: { emoji: '🏞️', contextEn: 'The sunny green park from Lesson 9!', contextCn: '公园' },
+    },
+  },
+  l1_b02_p3: {
+    paragraphId: 'l1_b02_p3',
+    sceneId: 'l1_b02_p3',
+    sceneCaptionEn: 'Inside the park: pretty blooming flowers & tall shady trees',
+    easyEnglish: 'Inside the park, look around: colorful pretty flowers below and tall green trees above!',
+    visualCues: [
+      { icon: '🌸', term: 'pretty flowers', meaningEn: 'lovely colorful blooms' },
+      { icon: '🌳', term: 'tall trees', meaningEn: 'high shady park trees' },
+    ],
+    wordsByIndex: {
+      0: { emoji: '📍', phraseEn: 'In the park', contextEn: 'Inside the park gates!', contextCn: '在……里面' },
+      2: { emoji: '🏞️', contextEn: 'Our green playground park!', contextCn: '公园' },
+      4: { emoji: '👀', contextEn: 'Look at with my eyes!', contextCn: '看见' },
+      5: { emoji: '💖', contextEn: 'Colorful and lovely!', contextCn: '漂亮的' },
+      6: { emoji: '🌸', contextEn: 'Blooming park flowers!', contextCn: '花朵' },
+      8: { emoji: '📏', contextEn: 'Reaching high into the sky!', contextCn: '高大的' },
+      9: { emoji: '🌳', contextEn: 'Big green park trees!', contextCn: '大树' },
+    },
+  },
+  l1_b02_p4: {
+    paragraphId: 'l1_b02_p4',
+    sceneId: 'l1_b02_p4',
+    sceneCaptionEn: 'Zoom! The big brown dog runs fast: "Woof! Woof!"',
+    easyEnglish: 'Who comes zooming across the park? The big brown dog from Lesson 8, barking "Woof, woof!"',
+    visualCues: [
+      { icon: '🐕', term: 'big brown dog', meaningEn: 'our puppy friend from Lesson 8' },
+      { icon: '💨', term: 'runs fast', meaningEn: 'zooms quickly!' },
+      { icon: '🔊', term: 'woof woof', meaningEn: 'happy dog bark!' },
+    ],
+    wordsByIndex: {
+      1: { emoji: '🐘', contextEn: 'Large and friendly!', contextCn: '大大的' },
+      2: { emoji: '🟫', contextEn: 'Warm chocolate-brown fur!', contextCn: '棕色的' },
+      3: { emoji: '🐶', contextEn: 'Our playful dog friend from Lesson 8!', contextCn: '小狗' },
+      4: { emoji: '🏃', contextEn: 'Races across the park grass!', contextCn: '奔跑' },
+      5: { emoji: '💨', contextEn: 'Super quick like the wind!', contextCn: '飞快地' },
+      7: { emoji: '💬', contextEn: 'Barks a friendly greeting!', contextCn: '叫着说' },
+      8: { emoji: '🔊', phraseEn: 'woof woof', contextEn: 'Happy English dog bark!', contextCn: '汪' },
+      9: { emoji: '🔊', phraseEn: 'woof woof', contextEn: 'Barking hello again!', contextCn: '汪！' },
+    },
+  },
+  l1_b02_p5: {
+    paragraphId: 'l1_b02_p5',
+    sceneId: 'l1_b02_p5',
+    sceneCaptionEn: 'Under a tall tree: 1 apple, 2 oranges, and 3 bananas!',
+    easyEnglish: 'My dog friend and I sit in the cool shade under a tall tree and count our fruit: 1 apple, 2 oranges, 3 bananas!',
+    visualCues: [
+      { icon: '🌳', term: 'sit under a tall tree', meaningEn: 'rest in the tree shade' },
+      { icon: '🍎🍊🍌', term: '1 apple · 2 oranges · 3 bananas', meaningEn: 'count our fruit snack!' },
+    ],
+    wordsByIndex: {
+      0: { emoji: '🧒🐶', contextEn: 'Me and my big brown dog friend together!', contextCn: '我们' },
+      1: { emoji: '🪑', phraseEn: 'sit under', contextEn: 'Rest down on the picnic mat!', contextCn: '坐下' },
+      2: { emoji: '🌳', phraseEn: 'under a tall tree', contextEn: 'In the cool shade below the tree branches!', contextCn: '在……下面' },
+      4: { emoji: '📏', contextEn: 'High and shady!', contextCn: '高高的' },
+      5: { emoji: '🌳', contextEn: 'A big park tree!', contextCn: '大树' },
+      7: { emoji: '🔢', contextEn: 'Say the numbers one by one: 1, 2, 3!', contextCn: '数一数' },
+      8: { emoji: '1️⃣', contextEn: 'Number 1!', contextCn: '一个' },
+      9: { emoji: '🍎', contextEn: 'One sweet red apple!', contextCn: '苹果' },
+      10: { emoji: '2️⃣', contextEn: 'Number 2!', contextCn: '两个' },
+      11: { emoji: '🍊', contextEn: 'Two round juicy oranges!', contextCn: '橙子' },
+      13: { emoji: '3️⃣', contextEn: 'Number 3!', contextCn: '三根' },
+      14: { emoji: '🍌', contextEn: 'Three curved yellow bananas!', contextCn: '香蕉' },
     },
   },
 };

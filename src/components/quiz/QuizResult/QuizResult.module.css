@@ -25,9 +25,22 @@
 }
 
 .title {
-  font-size: var(--text-2xl);
-  font-weight: var(--font-bold);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 2px;
   margin: 0;
+}
+
+.titleEn {
+  font-size: var(--text-2xl);
+  font-weight: var(--font-extrabold);
+}
+
+.titleCn {
+  font-size: 13px;
+  font-weight: var(--font-semibold);
+  opacity: 0.82;
 }
 
 /* ============ 分数圆环 ============ */
@@ -128,8 +141,8 @@
 }
 
 .rewardText {
-  font-size: var(--text-base);
-  color: var(--text-light);
+  font-size: 13px;
+  color: var(--ink, #312850);
 }
 
 .rewardText strong {

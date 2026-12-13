@@ -1,15 +1,17 @@
 /**
- * Bespoke picture-book vector scene diagrams for early lessons (l1_001 - l1_006).
- * Helps 7-year-old learners understand each sentence visually without relying on Chinese translation.
+ * Picture-book vector scene diagrams for all 90 stories (L1–L7).
+ * Combines bespoke hand-crafted SVG scenes (Chapters 1–2) with compositional SVG scenes.
  */
 
 import { memo } from 'react';
 import clsx from 'clsx';
-import type { LessonSceneId } from '@/data/lessonGuides/earlyLessons';
+import type { LessonSceneId, StorySceneSpec } from '@/data/lessonGuides/types';
+import { DynamicStoryScene } from './DynamicStoryScene';
 import styles from './LessonIllustration.module.css';
 
 interface LessonIllustrationProps {
   sceneId: LessonSceneId;
+  scene?: StorySceneSpec;
   captionEn: string;
   isActive?: boolean;
 }
@@ -100,6 +102,115 @@ function WhiteKitten({ cx, cy, playful = false }: { cx: number; cy: number; play
       <polygon points="0,-1 -2.5,-3 2.5,-3" fill="#F28FA4" />
       <path d="M-4 2Q0 5 4 2" stroke="#6E5A7A" strokeWidth="1.8" strokeLinecap="round" />
       <path d="M-14 -3L-23 -5M-14 0L-23 1M14 -3L23 -5M14 0L23 1" stroke="#B7AEC8" strokeWidth="1.5" strokeLinecap="round" />
+    </g>
+  );
+}
+
+function BrownDog({
+  cx,
+  cy,
+  scale = 1,
+  running = false,
+  barking = false,
+}: {
+  cx: number;
+  cy: number;
+  scale?: number;
+  running?: boolean;
+  barking?: boolean;
+}) {
+  return (
+    <g transform={`translate(${cx} ${cy}) scale(${scale})`}>
+      <ellipse cx="0" cy="30" rx="28" ry="5" fill="#4A7A4C" opacity="0.2" />
+      {/* Tail */}
+      <path
+        d={running ? 'M-22 8Q-38 -2 -34 -14' : 'M-20 12Q-34 2 -28 -10'}
+        stroke="#A2673B"
+        strokeWidth="6.5"
+        strokeLinecap="round"
+        fill="none"
+      />
+      {/* Legs */}
+      {running ? (
+        <>
+          <path d="M-14 22L-26 30M14 22L28 28" stroke="#8C5630" strokeWidth="6" strokeLinecap="round" />
+          <path d="M-6 22L-14 31M8 22L18 31" stroke="#A2673B" strokeWidth="6" strokeLinecap="round" />
+        </>
+      ) : (
+        <>
+          <rect x="-15" y="18" width="6.5" height="14" rx="3" fill="#8C5630" />
+          <rect x="-4" y="19" width="6.5" height="14" rx="3" fill="#A2673B" />
+          <rect x="8" y="19" width="6.5" height="14" rx="3" fill="#A2673B" />
+        </>
+      )}
+      {/* Body */}
+      <ellipse cx="0" cy="13" rx="23" ry="14" fill="#B57647" />
+      <ellipse cx="5" cy="15" rx="12" ry="8" fill="#E3B58D" opacity="0.7" />
+      {/* Head & Floppy Ears */}
+      <ellipse cx="18" cy="-4" rx="15" ry="14" fill="#B57647" />
+      <ellipse cx="8" cy="-2" rx="5.5" ry="11" transform="rotate(14 8 -2)" fill="#7D4A27" />
+      <ellipse cx="28" cy="-2" rx="5" ry="10" transform="rotate(-12 28 -2)" fill="#7D4A27" />
+      {/* Snout & Face */}
+      <ellipse cx="22" cy="1" rx="8" ry="6" fill="#F0CCA8" />
+      <circle cx="15" cy="-7" r="2.4" fill="#2E2532" />
+      <circle cx="23" cy="-7" r="2.4" fill="#2E2532" />
+      <ellipse cx="24" cy="-1.5" rx="3.2" ry="2.3" fill="#3B2820" />
+      {barking ? (
+        <ellipse cx="23" cy="4" rx="3.5" ry="3" fill="#D94E5A" />
+      ) : (
+        <path d="M19 3Q23 6.5 27 3" stroke="#5A3A29" strokeWidth="2" strokeLinecap="round" fill="none" />
+      )}
+    </g>
+  );
+}
+
+function ParkTree({ cx, cy, scale = 1 }: { cx: number; cy: number; scale?: number }) {
+  return (
+    <g transform={`translate(${cx} ${cy}) scale(${scale})`}>
+      <rect x="-9" y="10" width="18" height="44" rx="5" fill="#8D5B3C" />
+      <circle cx="-18" cy="2" r="22" fill="#5CC465" />
+      <circle cx="18" cy="4" r="21" fill="#4EB558" />
+      <circle cx="0" cy="-14" r="26" fill="#6BD174" />
+    </g>
+  );
+}
+
+function PrettyFlower({ cx, cy, petalColor = '#FF7EB6' }: { cx: number; cy: number; petalColor?: string }) {
+  return (
+    <g transform={`translate(${cx} ${cy})`}>
+      <path d="M0 4V22" stroke="#4CAF50" strokeWidth="3" strokeLinecap="round" />
+      <ellipse cx="-5" cy="14" rx="5" ry="2.5" transform="rotate(-25 -5 14)" fill="#66BB6A" />
+      <circle cx="0" cy="-6" r="5.5" fill={petalColor} />
+      <circle cx="6" cy="-1" r="5.5" fill={petalColor} />
+      <circle cx="4" cy="6" r="5.5" fill={petalColor} />
+      <circle cx="-4" cy="6" r="5.5" fill={petalColor} />
+      <circle cx="-6" cy="-1" r="5.5" fill={petalColor} />
+      <circle cx="0" cy="0" r="4.5" fill="#FFD54F" />
+    </g>
+  );
+}
+
+function SmilingPerson({
+  cx,
+  cy,
+  shirtColor,
+  hairColor = '#4A3525',
+  scale = 1,
+}: {
+  cx: number;
+  cy: number;
+  shirtColor: string;
+  hairColor?: string;
+  scale?: number;
+}) {
+  return (
+    <g transform={`translate(${cx} ${cy}) scale(${scale})`}>
+      <rect x="-13" y="8" width="26" height="28" rx="10" fill={shirtColor} />
+      <circle cx="0" cy="-6" r="13" fill="#FFD9B8" />
+      <path d="M-13 -8C-12 -20 12 -20 13 -8C7 -12 -7 -12 -13 -8Z" fill={hairColor} />
+      <circle cx="-4.5" cy="-6" r="1.9" fill="#3B3148" />
+      <circle cx="4.5" cy="-6" r="1.9" fill="#3B3148" />
+      <path d="M-4 0Q0 4 4 0" stroke="#C75C71" strokeWidth="2" strokeLinecap="round" fill="none" />
     </g>
   );
 }
@@ -461,32 +572,273 @@ function renderScene(sceneId: LessonSceneId) {
           <path d="M128 92H232M134 104H226" stroke="#B57935" strokeWidth="2.5" />
         </>
       );
+
+    // -------- Lesson 5 (🌟 Story Upgrade): Sunny Garden Picnic --------
+    case 'l1_b01_p1':
+      return (
+        <>
+          <rect width="360" height="140" fill="#BFE7FF" />
+          <circle cx="300" cy="34" r="22" fill="#FFD43B" />
+          <ellipse cx="92" cy="30" rx="28" ry="11" fill="#FFFFFF" opacity="0.92" />
+          <path d="M0 98Q160 82 360 96V140H0Z" fill="#7FD172" />
+          {/* Cozy house on left */}
+          <rect x="28" y="54" width="58" height="46" rx="6" fill="#FFF6E8" stroke="#E0C39A" strokeWidth="2" />
+          <polygon points="20,56 57,28 94,56" fill="#E86F5C" />
+          <rect x="50" y="74" width="16" height="26" rx="3" fill="#B57945" />
+          {/* Family stepping out together */}
+          <SmilingPerson cx={154} cy={78} shirtColor="#FF8FA3" scale={0.85} />
+          <SmilingPerson cx={196} cy={74} shirtColor="#5C9CE6" scale={0.95} />
+          <SmilingPerson cx={234} cy={84} shirtColor="#FFB84D" scale={0.72} />
+        </>
+      );
+    case 'l1_b01_p2':
+      return (
+        <>
+          <rect width="360" height="140" fill="#D7F2FF" />
+          <circle cx="48" cy="30" r="18" fill="#FFD43B" />
+          <path d="M0 86Q180 72 360 88V140H0Z" fill="#6BCB63" />
+          <SmilingPerson cx={92} cy={76} shirtColor="#FF8FA3" scale={0.92} />
+          <SmilingPerson cx={152} cy={70} shirtColor="#4D8FE0" scale={1} />
+          <SmilingPerson cx={206} cy={82} shirtColor="#FFB84D" scale={0.74} />
+          <WhiteKitten cx={274} cy={90} playful />
+        </>
+      );
+    case 'l1_b01_p3':
+      return (
+        <>
+          <rect width="360" height="140" fill="#E6F7FF" />
+          <path d="M0 92Q180 76 360 92V140H0Z" fill="#77CE6C" />
+          <WhiteKitten cx={102} cy={86} playful />
+          {/* Rolling colorful ball */}
+          <circle cx="176" cy="100" r="15" fill="#FF6B6B" stroke="#FFFFFF" strokeWidth="2.5" />
+          <path d="M142 100H154" stroke="#FFF3BF" strokeWidth="3" strokeLinecap="round" strokeDasharray="4 4" />
+          <CuteRabbit cx={256} cy={84} happy />
+        </>
+      );
+    case 'l1_b01_p4':
+      return (
+        <>
+          <rect width="360" height="140" fill="#FFF8E8" />
+          <path d="M0 96Q180 82 360 96V140H0Z" fill="#82D476" />
+          <CuteRabbit cx={136} cy={82} happy />
+          <RedApple cx={218} cy={78} scale={1.15} shiny />
+        </>
+      );
+    case 'l1_b01_p5':
+      return (
+        <>
+          <rect width="360" height="140" fill="#E2F6FF" />
+          <circle cx="318" cy="28" r="18" fill="#FFD43B" />
+          <path d="M0 86Q180 74 360 86V140H0Z" fill="#73CA68" />
+          {/* Checkered picnic mat */}
+          <polygon points="74,106 286,106 306,132 54,132" fill="#FFF0F3" stroke="#F08C9E" strokeWidth="2.5" />
+          <SmilingPerson cx={96} cy={76} shirtColor="#FF8FA3" scale={0.84} />
+          <SmilingPerson cx={140} cy={72} shirtColor="#4D8FE0" scale={0.9} />
+          <SmilingPerson cx={182} cy={80} shirtColor="#FFB84D" scale={0.72} />
+          <RedApple cx={180} cy={112} scale={0.58} shiny />
+          <WhiteKitten cx={230} cy={88} playful />
+          <CuteRabbit cx={276} cy={84} happy />
+        </>
+      );
+
+    // -------- Lesson 8: The Dog --------
+    case 'l1_007_p1':
+      return (
+        <>
+          <rect width="360" height="140" fill="#EAF7FF" />
+          <path d="M0 96Q180 82 360 96V140H0Z" fill="#88D67C" />
+          <SmilingPerson cx={94} cy={80} shirtColor="#5C9CE6" scale={0.86} />
+          <BrownDog cx={228} cy={84} scale={1.05} />
+        </>
+      );
+    case 'l1_007_p2':
+      return (
+        <>
+          <rect width="360" height="140" fill="#FFF7EB" />
+          <path d="M0 102H360V140H0Z" fill="#94DA88" />
+          {/* Brown color swatch + Big dog */}
+          <rect x="44" y="34" width="66" height="40" rx="12" fill="#B57647" stroke="#FFFFFF" strokeWidth="3" />
+          <text x="77" y="59" textAnchor="middle" fontSize="13" fontWeight="800" fill="#FFFFFF">BROWN</text>
+          <BrownDog cx={216} cy={76} scale={1.26} />
+        </>
+      );
+    case 'l1_007_p3':
+      return (
+        <>
+          <rect width="360" height="140" fill="#E6F8FF" />
+          <path d="M0 98Q180 84 360 98V140H0Z" fill="#7ACC70" />
+          {/* Speed lines */}
+          <path d="M44 74H98M32 88H88M54 102H102" stroke="#5BC0F8" strokeWidth="4" strokeLinecap="round" />
+          <BrownDog cx={210} cy={82} scale={1.12} running />
+        </>
+      );
+    case 'l1_007_p4':
+      return (
+        <>
+          <rect width="360" height="140" fill="#FFF5E9" />
+          <path d="M0 98H360V140H0Z" fill="#86D47A" />
+          <BrownDog cx={142} cy={84} scale={1.1} barking />
+          {/* Speech bubble */}
+          <rect x="202" y="28" width="122" height="46" rx="16" fill="#FFFFFF" stroke="#E5B887" strokeWidth="2.5" />
+          <polygon points="202,58 186,68 208,68" fill="#FFFFFF" />
+          <text x="263" y="56" textAnchor="middle" fontSize="15" fontWeight="800" fill="#8C4F27">Woof! Woof!</text>
+        </>
+      );
+
+    // -------- Lesson 9: The Park --------
+    case 'l1_008_p1':
+      return (
+        <>
+          <rect width="360" height="140" fill="#DDF4FF" />
+          <circle cx="52" cy="30" r="18" fill="#FFD43B" />
+          <path d="M0 88Q180 74 360 88V140H0Z" fill="#77CB6D" />
+          {/* Winding park path */}
+          <path d="M135 140Q175 104 205 86H235Q212 108 195 140Z" fill="#F2D7A8" />
+          <ParkTree cx={82} cy={58} scale={0.9} />
+          <ParkTree cx={292} cy={56} scale={0.95} />
+          <SmilingPerson cx={176} cy={88} shirtColor="#FF9248" scale={0.82} />
+        </>
+      );
+    case 'l1_008_p2':
+      return (
+        <>
+          <rect width="360" height="140" fill="#EEF9FF" />
+          <path d="M0 94Q180 80 360 94V140H0Z" fill="#7DD172" />
+          <PrettyFlower cx={86} cy={86} petalColor="#FF7EB6" />
+          <PrettyFlower cx={148} cy={80} petalColor="#FFA94D" />
+          <PrettyFlower cx={212} cy={84} petalColor="#B197FC" />
+          <PrettyFlower cx={274} cy={82} petalColor="#FF6B8B" />
+        </>
+      );
+    case 'l1_008_p3':
+      return (
+        <>
+          <rect width="360" height="140" fill="#DFF5FF" />
+          <path d="M0 100H360V140H0Z" fill="#72C667" />
+          <ParkTree cx={96} cy={56} scale={1.12} />
+          <ParkTree cx={188} cy={48} scale={1.25} />
+          <ParkTree cx={278} cy={58} scale={1.08} />
+        </>
+      );
+    case 'l1_008_p4':
+      return (
+        <>
+          <rect width="360" height="140" fill="#E3F7FF" />
+          <circle cx="314" cy="28" r="18" fill="#FFD43B" />
+          <path d="M0 92Q180 78 360 92V140H0Z" fill="#74CA69" />
+          <ParkTree cx={72} cy={56} scale={1.02} />
+          <PrettyFlower cx={126} cy={94} petalColor="#FF7EB6" />
+          <SmilingPerson cx={184} cy={80} shirtColor="#5C9CE6" scale={0.92} />
+          <PrettyFlower cx={240} cy={94} petalColor="#FFA94D" />
+          <ParkTree cx={296} cy={56} scale={1.02} />
+        </>
+      );
+
+    // -------- Lesson 10 (🌟 Story Upgrade): Fun Day at the Park --------
+    case 'l1_b02_p1':
+      return (
+        <>
+          <rect width="360" height="140" fill="#FFF6E5" />
+          <circle cx="52" cy="32" r="19" fill="#FFD43B" />
+          {/* Breakfast plate */}
+          <ellipse cx="136" cy="90" rx="34" ry="18" fill="#FFFFFF" stroke="#E4D3BE" strokeWidth="2.5" />
+          <circle cx="130" cy="88" r="10" fill="#FFE066" />
+          {/* Arrow to school building */}
+          <path d="M184 82H214" stroke="#F08C4B" strokeWidth="4" strokeLinecap="round" />
+          <rect x="234" y="48" width="88" height="62" rx="6" fill="#FFE3C2" stroke="#D9A875" strokeWidth="2" />
+          <polygon points="226,50 278,24 330,50" fill="#E05A47" />
+          <rect x="268" y="80" width="20" height="30" rx="3" fill="#6E8ECF" />
+        </>
+      );
+    case 'l1_b02_p2':
+      return (
+        <>
+          <rect width="360" height="140" fill="#E4F6FF" />
+          <path d="M0 94Q180 80 360 94V140H0Z" fill="#77CC6C" />
+          <SmilingPerson cx={116} cy={80} shirtColor="#FF9248" scale={0.88} />
+          {/* Fruit basket */}
+          <path d="M150 86H192L185 106H157Z" fill="#D4954A" />
+          <circle cx="164" cy="83" r="6.5" fill="#E94B59" />
+          <circle cx="177" cy="83" r="6.5" fill="#FF922B" />
+          <ParkTree cx={278} cy={56} scale={1.05} />
+        </>
+      );
+    case 'l1_b02_p3':
+      return (
+        <>
+          <rect width="360" height="140" fill="#DFF5FF" />
+          <path d="M0 94Q180 78 360 94V140H0Z" fill="#76CB6A" />
+          <ParkTree cx={86} cy={52} scale={1.15} />
+          <PrettyFlower cx={152} cy={92} petalColor="#FF7EB6" />
+          <PrettyFlower cx={188} cy={90} petalColor="#B197FC" />
+          <PrettyFlower cx={224} cy={92} petalColor="#FFA94D" />
+          <ParkTree cx={284} cy={50} scale={1.18} />
+        </>
+      );
+    case 'l1_b02_p4':
+      return (
+        <>
+          <rect width="360" height="140" fill="#E5F7FF" />
+          <path d="M0 96Q180 82 360 96V140H0Z" fill="#78CD6D" />
+          <ParkTree cx={64} cy={56} scale={0.95} />
+          <path d="M104 82H138M96 94H132" stroke="#5BC0F8" strokeWidth="3.5" strokeLinecap="round" />
+          <BrownDog cx={196} cy={84} scale={1.06} running barking />
+          <rect x="248" y="32" width="94" height="38" rx="13" fill="#FFFFFF" stroke="#E5B887" strokeWidth="2" />
+          <text x="295" y="56" textAnchor="middle" fontSize="13" fontWeight="800" fill="#8C4F27">Woof! Woof!</text>
+        </>
+      );
+    case 'l1_b02_p5':
+      return (
+        <>
+          <rect width="360" height="140" fill="#E3F7FF" />
+          <path d="M0 90Q180 78 360 90V140H0Z" fill="#72C867" />
+          <ParkTree cx={74} cy={48} scale={1.22} />
+          <SmilingPerson cx={128} cy={84} shirtColor="#5C9CE6" scale={0.82} />
+          <BrownDog cx={292} cy={86} scale={0.94} />
+          {/* Fruit counting mat: 1 apple, 2 oranges, 3 bananas */}
+          <rect x="156" y="96" width="108" height="32" rx="10" fill="#FFFDF7" stroke="#E8C99B" strokeWidth="2" />
+          <circle cx="174" cy="112" r="7.5" fill="#E94B59" />
+          <circle cx="198" cy="112" r="7" fill="#FF922B" />
+          <circle cx="214" cy="112" r="7" fill="#FF922B" />
+          <path d="M232 117Q242 103 252 115" stroke="#FFD43B" strokeWidth="4.5" strokeLinecap="round" fill="none" />
+          <path d="M234 121Q244 108 254 119" stroke="#FCC419" strokeWidth="4" strokeLinecap="round" fill="none" />
+        </>
+      );
+    default:
+      return null;
   }
 }
 
 export const LessonIllustration = memo<LessonIllustrationProps>(
-  ({ sceneId, captionEn, isActive = false }) => (
-    <figure
-      className={clsx(styles.figure, isActive && styles.figurePlaying)}
-      data-testid={`scene-illustration-${sceneId}`}
-    >
-      <div className={styles.artworkWrap}>
-        <svg
-          className={styles.svg}
-          viewBox="0 0 360 140"
-          preserveAspectRatio="xMidYMid slice"
-          role="img"
-          aria-label={captionEn}
-        >
-          {renderScene(sceneId)}
-        </svg>
-      </div>
-      <figcaption className={styles.caption}>
-        <span className={styles.captionBadge}>PICTURE</span>
-        <span>{captionEn}</span>
-      </figcaption>
-    </figure>
-  )
+  ({ sceneId, scene, captionEn, isActive = false }) => {
+    const bespoke = renderScene(sceneId);
+    return (
+      <figure
+        className={clsx(styles.figure, isActive && styles.figurePlaying)}
+        data-testid={`scene-illustration-${sceneId}`}
+      >
+        <div className={styles.artworkWrap}>
+          <svg
+            className={styles.svg}
+            viewBox="0 0 360 140"
+            preserveAspectRatio="xMidYMid slice"
+            role="img"
+            aria-label={captionEn}
+          >
+            {bespoke ?? (
+              <DynamicStoryScene
+                spec={scene ?? { backdrop: 'forest_day', primary: 'magic_book', effect: 'sparkles' }}
+              />
+            )}
+          </svg>
+        </div>
+        <figcaption className={styles.caption}>
+          <span className={styles.captionBadge}>PICTURE</span>
+          <span>{captionEn}</span>
+        </figcaption>
+      </figure>
+    );
+  }
 );
 
 LessonIllustration.displayName = 'LessonIllustration';

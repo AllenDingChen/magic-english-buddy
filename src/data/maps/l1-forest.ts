@@ -78,9 +78,9 @@ export const l1StoryTitles: Record<string, { title: string; titleCn: string; emo
   'l1_008': { title: 'The Park', titleCn: '公园', emoji: '🏞️' },
   'l1_009': { title: 'My Toys', titleCn: '我的玩具', emoji: '🧸' },
   'l1_010': { title: 'Good Night', titleCn: '晚安', emoji: '🌙' },
-  // 额外 10 个节点 (bonus/challenge)
-  'l1_b01': { title: 'Color Quiz', titleCn: '颜色测验', emoji: '🎨' },
-  'l1_b02': { title: 'Animal Friends', titleCn: '动物朋友', emoji: '🐾' },
+  // 每 5 课故事升级篇 & 阶段挑战节点
+  'l1_b01': { title: 'Sunny Garden Picnic', titleCn: '阳光草地野餐记', emoji: '🧺' },
+  'l1_b02': { title: 'Fun Day at the Park', titleCn: '公园水果派对', emoji: '🌳' },
   'l1_b03': { title: 'Number Game', titleCn: '数字游戏', emoji: '🎯' },
   'l1_b04': { title: 'Family Fun', titleCn: '家庭乐趣', emoji: '🎪' },
   'l1_b05': { title: 'Word Match', titleCn: '单词配对', emoji: '🧩' },
@@ -92,65 +92,53 @@ export const l1StoryTitles: Record<string, { title: string; titleCn: string; emo
 };
 
 /**
- * 生成 L1 地图节点
+ * 生成 L1 地图节点（每 5 课构成一个连贯故事章节，第 5、10 课为故事升级篇）
  */
 export const generateL1MapNodes = (): MapNode[] => {
-  const nodes: MapNode[] = [];
-  
-  // 主线故事节点 (1-10)
-  const storyIds = [
-    'l1_001', 'l1_002', 'l1_003', 'l1_004', 'l1_005',
-    'l1_006', 'l1_007', 'l1_008', 'l1_009', 'l1_010',
+  const orderedLessons: Array<{
+    storyId: string;
+    nodeType: 'story' | 'boss' | 'bonus' | 'challenge';
+    magicPower?: number;
+  }> = [
+    // Chapter 1 (Lessons 1–5): Sunny Garden Friends
+    { storyId: 'l1_001', nodeType: 'story' },
+    { storyId: 'l1_002', nodeType: 'story' },
+    { storyId: 'l1_003', nodeType: 'story' },
+    { storyId: 'l1_004', nodeType: 'story' },
+    { storyId: 'l1_b01', nodeType: 'story', magicPower: 25 }, // 🌟 Chapter 1 Story Upgrade
+
+    // Chapter 2 (Lessons 6–10): Happy Park Adventure
+    { storyId: 'l1_005', nodeType: 'story' },
+    { storyId: 'l1_006', nodeType: 'story' },
+    { storyId: 'l1_007', nodeType: 'story' },
+    { storyId: 'l1_008', nodeType: 'story' },
+    { storyId: 'l1_b02', nodeType: 'story', magicPower: 25 }, // 🌟 Chapter 2 Story Upgrade
+
+    // Chapter 3 (Lessons 11–15): Cozy Home & Dreamtime
+    { storyId: 'l1_009', nodeType: 'story' },
+    { storyId: 'l1_010', nodeType: 'story' },
+    { storyId: 'l1_c01', nodeType: 'challenge' },
+    { storyId: 'l1_c02', nodeType: 'challenge' },
+    { storyId: 'l1_b03', nodeType: 'bonus' },
+
+    // Chapter 4 (Lessons 16–20): Forest Guardian Trial
+    { storyId: 'l1_b04', nodeType: 'bonus' },
+    { storyId: 'l1_c03', nodeType: 'challenge' },
+    { storyId: 'l1_b05', nodeType: 'bonus' },
+    { storyId: 'l1_c04', nodeType: 'challenge' },
+    { storyId: 'l1_boss', nodeType: 'boss' },
   ];
-  
-  // Bonus 节点位置
-  const bonusPositions = [3, 6, 12, 16, 18]; // 节点索引
-  const bonusIds = ['l1_b01', 'l1_b02', 'l1_b03', 'l1_b04', 'l1_b05'];
-  
-  // Challenge 节点位置
-  const challengePositions = [5, 8, 14, 17]; // 节点索引
-  const challengeIds = ['l1_c01', 'l1_c02', 'l1_c03', 'l1_c04'];
-  
-  let storyIndex = 0;
-  let bonusIndex = 0;
-  let challengeIndex = 0;
-  
-  for (let i = 0; i < 20; i++) {
+
+  const nodes: MapNode[] = orderedLessons.map((entry, i) => {
     const pos = l1NodePositions[i];
-    let nodeType: 'story' | 'boss' | 'bonus' | 'challenge' = 'story';
-    let storyId = '';
-    
-    // 最后一个节点是 Boss
-    if (i === 19) {
-      nodeType = 'boss';
-      storyId = 'l1_boss';
-    }
-    // 检查是否是 Bonus 节点
-    else if (bonusPositions.includes(i) && bonusIndex < bonusIds.length) {
-      nodeType = 'bonus';
-      storyId = bonusIds[bonusIndex];
-      bonusIndex++;
-    }
-    // 检查是否是 Challenge 节点
-    else if (challengePositions.includes(i) && challengeIndex < challengeIds.length) {
-      nodeType = 'challenge';
-      storyId = challengeIds[challengeIndex];
-      challengeIndex++;
-    }
-    // 普通故事节点
-    else if (storyIndex < storyIds.length) {
-      nodeType = 'story';
-      storyId = storyIds[storyIndex];
-      storyIndex++;
-    }
-    
+    const { storyId, nodeType } = entry;
     const storyInfo = l1StoryTitles[storyId] || {
       title: `Node ${i + 1}`,
       titleCn: `节点 ${i + 1}`,
       emoji: '📖',
     };
-    
-    nodes.push({
+
+    return {
       id: `node_l1_${String(i + 1).padStart(2, '0')}`,
       regionId: 'region_l1',
       type: nodeType,
@@ -158,20 +146,22 @@ export const generateL1MapNodes = (): MapNode[] => {
       position: pos,
       prerequisites: i === 0 ? [] : [`node_l1_${String(i).padStart(2, '0')}`],
       rewards: {
-        magicPower: nodeType === 'boss' ? 50 : nodeType === 'challenge' ? 30 : 15,
+        magicPower:
+          entry.magicPower ??
+          (nodeType === 'boss' ? 50 : nodeType === 'challenge' ? 30 : 15),
         cards: nodeType === 'boss' ? ['forest_guardian'] : [storyId.replace('l1_', '')],
       },
-      unlocked: i === 0, // 只有第一个节点解锁
+      unlocked: i === 0,
       completed: false,
       title: storyInfo.title,
       titleCn: storyInfo.titleCn,
       emoji: storyInfo.emoji,
-    });
-  }
-  
+    };
+  });
+
   // 更新区域配置的节点列表
   l1RegionConfig.nodes = nodes.map(n => n.id);
-  
+
   return nodes;
 };
 

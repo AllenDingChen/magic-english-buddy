@@ -108,4 +108,25 @@ describe('ReaderPage simplified child-friendly interactions', () => {
       expect(screen.queryByTestId('inline-word-meaning')).not.toBeInTheDocument();
     });
   });
+
+  it('auto-plays lesson content immediately on open and renders vivid guides for challenge lessons like l1_c04 (听力达人)', async () => {
+    const listeningPro = l1Stories.find(s => s.id === 'l1_c04')!;
+    await db.stories.put(listeningPro);
+    const speakSegmentsSpy = vi
+      .spyOn(ttsService, 'speakSegments')
+      .mockImplementation(() => new Promise(() => undefined));
+
+    renderLesson('l1_c04');
+
+    expect(await screen.findByRole('heading', { name: 'Listening Pro' })).toBeInTheDocument();
+    expect(speakSegmentsSpy).toHaveBeenCalledWith(
+      listeningPro.content.map(p => p.text),
+      expect.objectContaining({
+        owner: 'reader',
+        startIndex: 0,
+      })
+    );
+    expect(screen.getByTestId('scene-illustration-l1_c04_l1_c04_p1')).toBeInTheDocument();
+    expect(screen.getByTestId('english-guide-l1_c04_p1')).toBeInTheDocument();
+  });
 });
